@@ -82,7 +82,7 @@ if (-not [string]::IsNullOrWhiteSpace($gitStatus)) {
 }
 
 # Comprobar si el tag ya existe
-git rev-parse "$Version" 2>$null
+git rev-parse --verify "refs/tags/$Version" 2>$null
 if ($LASTEXITCODE -eq 0) {
     Write-Host "`n[i] La etiqueta "$Version" ya existe en el repositorio local." -ForegroundColor Yellow
     $recrear = $false
