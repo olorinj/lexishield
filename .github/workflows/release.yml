@@ -61,16 +61,16 @@ jobs:
             cp target/release/lexishield.exe dist-cli/lexishield-windows-amd64.exe
           elif [ "${{ matrix.platform }}" = "ubuntu-22.04" ]; then
             cargo build --release --bin lexishield
-            cp target/release/lexishield dist-cli/lexishield-linux-amd64
-            chmod +x dist-cli/lexishield-linux-amd64
+            cp target/release/lexishield dist-cli/lexishield-linux-amd64-cli
+            chmod +x dist-cli/lexishield-linux-amd64-cli
           elif [ "${{ matrix.platform }}" = "macos-latest" ]; then
             cargo build --release --bin lexishield ${{ matrix.args }}
             if [[ "${{ matrix.args }}" =~ "aarch64" ]]; then
-              cp target/aarch64-apple-darwin/release/lexishield dist-cli/lexishield-darwin-arm64
-              chmod +x dist-cli/lexishield-darwin-arm64
+              cp target/aarch64-apple-darwin/release/lexishield dist-cli/lexishield-darwin-arm64-cli
+              chmod +x dist-cli/lexishield-darwin-arm64-cli
             else
-              cp target/x86_64-apple-darwin/release/lexishield dist-cli/lexishield-darwin-amd64
-              chmod +x dist-cli/lexishield-darwin-amd64
+              cp target/x86_64-apple-darwin/release/lexishield dist-cli/lexishield-darwin-amd64-cli
+              chmod +x dist-cli/lexishield-darwin-amd64-cli
             fi
           fi
 
