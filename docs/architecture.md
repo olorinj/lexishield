@@ -260,3 +260,8 @@ flowchart TD
    * **Windows:** Binario nativo empaquetado en instaladores `.msi`.
    * **macOS:** Empaquetado `.dmg` universal.
    * **Ciclo de vida e icono de bandeja (*system tray*):** El controlador de Tauri intercepta los eventos `CloseRequested` y `Resized` (minimizado), permitiendo que el usuario configure de forma independiente el comportamiento del botón cerrar `[X]` (`close_action`) y del botón minimizar `[-]` (`minimize_to_tray`) para mantener el motor activo en segundo plano junto al reloj.
+
+### Invariantes de la Vista **Pares (Pairs)**
+- **Filtrado de Visibilidad:** Permite alternar entre **Todos**, **Protegidos** (`!omitted && pseudonym !== "="`) e **Ignorados** (`omitted || pseudonym === "="`), combinado con búsqueda textual y filtro por tipo de detector.
+- **Ordenación por Cabeceras:** Las columnas **Tipo**, **Original** y **Protegido** admiten ordenación ascendente, descendente y retorno al orden natural mediante `localeCompare`.
+- **Unicidad de Sustituciones Manuales:** Tanto el frontend (`hasDuplicatePseudonym` en `ui/src/App.svelte`) como el backend (`update_mapping_pair` en `src-tauri/src/main.rs`) impiden asignar un mismo valor protegido (distinto de `"="`) a dos valores originales diferentes, garantizando la reversibilidad determinista al restaurar.
