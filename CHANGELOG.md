@@ -5,6 +5,16 @@ Todos los cambios notables de este proyecto se documentarán en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [No publicado]
+
+### Mejorado
+- **Vista Pares (GUI):** Añadido filtro de visibilidad (**Todos / Protegidos / Ignorados**) y ordenación clicable por cabeceras (**Tipo**, **Original**, **Protegido**).
+
+### Corregido
+- **Unicidad de sustituciones en modo manual:** Bloqueada la asignación de una misma sustitución a dos valores originales distintos tanto en la GUI como en el backend (`update_mapping_pair`).
+- **Cabecera de tabla en Pares:** Corregido el solapamiento del `<thead>` sticky con la primera fila al redimensionar o hacer scroll (`z-10` y fondo opaco).
+- **Codificación i18n en GUI:** Corregida la doble codificación UTF-8 en `ui/src/locales/{de,en,es,fr,it,zh}.json`.
+
 ## [3.0.0] - 2026-11-25
 *Lanzamiento Mayor: Arquitectura Integral de Internacionalización (i18n) estándar GNU Gettext (PO-First) para los 6 idiomas clave más hablados de Europa y el Mundo, motor de detección y expansión bidireccional de cargas codificadas (Base64, Hex, URL-encoding), adaptador de formato SAP IDoc con delimitadores de control ASCII, exportación en texto plano decodificado y nuevos detectores de alta sensibilidad para secretos y rutas.*
 
