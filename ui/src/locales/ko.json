@@ -57,6 +57,13 @@
     "error": "오류가 발생했습니다",
     "cancel": "취소",
     "confirm": "확인"
+  },
+  "pairs": {
+    "filter_all": "전체",
+    "filter_protected": "보호됨",
+    "filter_ignored": "무시됨"
+  },
+  "status": {
+    "duplicate_pseudonym_error": "해당 대체 값은 이미 다른 원본 값에 할당되어 있습니다. 각 보호 값은 고유해야 합니다."
   }
 }
-

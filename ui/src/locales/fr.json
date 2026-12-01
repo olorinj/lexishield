@@ -417,7 +417,7 @@
     "deselect_all": "Tout désélectionner",
     "deselect_all_tooltip": "Désélectionner toutes les paires cochées",
     "edit_tooltip": "Modifier la valeur protégée",
-    "filter_all": "Tous les types d'entités",
+    "filter_all": "Tous",
     "learning_btn": "Apprentissage",
     "learning_tooltip": "Examiner les modèles structurels appris (sans données sensibles) et soumettre à GitHub",
     "no_pairs": "Aucun mappage dans ce coffre",
@@ -429,7 +429,9 @@
     "subtitle": "Gérez, modifiez ou ajoutez des correspondances de jetons confidentiels et leurs substituts dans le coffre actif.",
     "tip_desc": "Chaque paire associe un jeton confidentiel (nom, pièce d'identité, IBAN, e-mail ou secret) à sa valeur protégée. Vous pouvez ajouter des paires manuelles ou modifier celles existantes. Toute modification est synchronisée immédiatement avec le coffre chiffré.",
     "tip_title": "Gestion des paires de jetons",
-    "title": "Paires de jetons"
+    "title": "Paires de jetons",
+    "filter_protected": "Protégés",
+    "filter_ignored": "Ignorés"
   },
   "status": {
     "all_marked_omit": "🚫 Toutes les entités sont marquées comme omises (ne seront pas protégées).",
@@ -573,7 +575,8 @@
     "watch_started_restore": "👀 Surveillance du presse-papiers active (restauration).",
     "watch_stopped": "⏸️ Surveillance du presse-papiers arrêtée.",
     "plain_exported_ok": "Texte clair décodé enregistré",
-    "label_saved_plain_file": "Copie en clair décodée"
+    "label_saved_plain_file": "Copie en clair décodée",
+    "duplicate_pseudonym_error": "Ce remplacement est déjà attribué à une autre valeur originale. Chaque valeur protégée doit être unique."
   },
   "studio": {
     "autocopy_btn": "Copie auto",

@@ -303,6 +303,31 @@
   let pairsSelectedVault = "";
   let pairSearch = "";
   let pairTypeFilter = "all";
+  let pairVisibilityFilter = "all"; // "all" | "protected" | "ignored"
+  let pairSortKey = null; // null | "type" | "original" | "protected"
+  let pairSortDir = "asc"; // "asc" | "desc"
+
+  function togglePairSort(key) {
+    if (pairSortKey === key) {
+      if (pairSortDir === "asc") {
+        pairSortDir = "desc";
+      } else {
+        pairSortKey = null;
+        pairSortDir = "asc";
+      }
+    } else {
+      pairSortKey = key;
+      pairSortDir = "asc";
+    }
+  }
+
+  function hasDuplicatePseudonym(original, pseudonym) {
+    const trimmed = pseudonym.trim();
+    if (!trimmed || trimmed === "=") return false;
+    return vaultMappings.some(
+      (m) => m.original !== original && !(m.omitted || m.pseudonym === "=") && m.pseudonym === trimmed
+    );
+  }
   let showAddPairModal = false;
   let newPairOriginal = "";
   let newPairPseudo = "";
@@ -2809,6 +2834,10 @@
       alert(tr("status.pair_inputs_required"));
       return;
     }
+    if (hasDuplicatePseudonym(newPairOriginal.trim(), newPairPseudo.trim())) {
+      alert(tr("status.duplicate_pseudonym_error"));
+      return;
+    }
     const { resolvedType, autoPredicted } = inferPairDetectorInfo(
       newPairOriginal,
       newPairType,
@@ -2856,6 +2885,10 @@
   }
 
   async function saveInlineEditPair(item) {
+    if (hasDuplicatePseudonym(item.original, editingPairPseudo)) {
+      alert(tr("status.duplicate_pseudonym_error"));
+      return;
+    }
     try {
       const updated = await invokeTauri("update_mapping_pair", {
         vaultPath: pairsSelectedVault || vaultPath,
@@ -2957,13 +2990,37 @@
     }
   }
 
-  $: filteredPairs = vaultMappings.filter(item => {
-    const matchesSearch = !pairSearch ||
-      item.original.toLowerCase().includes(pairSearch.toLowerCase()) ||
-      item.pseudonym.toLowerCase().includes(pairSearch.toLowerCase());
-    const matchesType = pairTypeFilter === "all" || getDetectorName(item.detector_type) === pairTypeFilter;
-    return matchesSearch && matchesType;
-  });
+  $: filteredPairs = (() => {
+    const filtered = vaultMappings.filter(item => {
+      const matchesSearch = !pairSearch ||
+        item.original.toLowerCase().includes(pairSearch.toLowerCase()) ||
+        item.pseudonym.toLowerCase().includes(pairSearch.toLowerCase());
+      const matchesType = pairTypeFilter === "all" || getDetectorName(item.detector_type) === pairTypeFilter;
+      const isIgnored = item.omitted || item.pseudonym === "=";
+      const matchesVisibility =
+        pairVisibilityFilter === "all" ||
+        (pairVisibilityFilter === "ignored" && isIgnored) ||
+        (pairVisibilityFilter === "protected" && !isIgnored);
+      return matchesSearch && matchesType && matchesVisibility;
+    });
+    if (!pairSortKey) return filtered;
+    const dir = pairSortDir === "asc" ? 1 : -1;
+    return [...filtered].sort((a, b) => {
+      let va = "";
+      let vb = "";
+      if (pairSortKey === "type") {
+        va = (a.omitted || a.pseudonym === "=") ? tr("pairs.status_ignored") : getFriendlyDetectorLabel(a.detector_type);
+        vb = (b.omitted || b.pseudonym === "=") ? tr("pairs.status_ignored") : getFriendlyDetectorLabel(b.detector_type);
+      } else if (pairSortKey === "original") {
+        va = a.original;
+        vb = b.original;
+      } else if (pairSortKey === "protected") {
+        va = a.pseudonym;
+        vb = b.pseudonym;
+      }
+      return dir * va.localeCompare(vb, undefined, { sensitivity: "base" });
+    });
+  })();
 
   // Operaciones de la Pestaña Bóvedas y Backups
   async function refreshVaultsList() {
@@ -4281,6 +4338,29 @@
               </button>
             {/if}
           </div>
+          <div class="flex items-center gap-1 bg-slate-100 dark:bg-white/5 p-0.5 rounded-xl border border-slate-200 dark:border-white/10 shrink-0">
+            <button
+              type="button"
+              on:click={() => (pairVisibilityFilter = "all")}
+              class="px-2.5 py-1 text-xs rounded-lg font-semibold transition {pairVisibilityFilter === 'all' ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
+            >
+              {$t ? $t('pairs.filter_all') : 'Todos'}
+            </button>
+            <button
+              type="button"
+              on:click={() => (pairVisibilityFilter = "protected")}
+              class="px-2.5 py-1 text-xs rounded-lg font-semibold transition {pairVisibilityFilter === 'protected' ? 'bg-white dark:bg-slate-800 text-primary-600 dark:text-primary-400 shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
+            >
+              {$t ? $t('pairs.filter_protected') : 'Protegidos'}
+            </button>
+            <button
+              type="button"
+              on:click={() => (pairVisibilityFilter = "ignored")}
+              class="px-2.5 py-1 text-xs rounded-lg font-semibold transition {pairVisibilityFilter === 'ignored' ? 'bg-white dark:bg-slate-800 text-rose-600 dark:text-rose-400 shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
+            >
+              {$t ? $t('pairs.filter_ignored') : 'Ignorados'}
+            </button>
+          </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
@@ -4312,12 +4392,36 @@
         <!-- Tabla de Pares -->
         <div class="flex-1 overflow-auto rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-950/80 smooth-scroll-tokens">
           <table class="w-full text-left text-xs font-mono">
-            <thead class="bg-slate-200 dark:bg-slate-900/90 text-slate-700 dark:text-slate-400 sticky top-0 border-b border-slate-300 dark:border-white/10">
+            <thead class="bg-slate-200 dark:bg-slate-900 text-slate-700 dark:text-slate-400 sticky top-0 z-10 border-b border-slate-300 dark:border-white/10">
               <tr>
                 <th class="p-3 w-12 text-center">{$t ? $t('pairs.col_sel') : ''}</th>
-                <th class="p-3 w-40">{$t ? $t('pairs.col_type') : ''}</th>
-                <th class="p-3">{$t ? $t('pairs.col_original') : ''}</th>
-                <th class="p-3">{$t ? $t('pairs.col_protected') : ''}</th>
+                <th
+                  class="p-3 w-40 cursor-pointer select-none hover:text-slate-900 dark:hover:text-white transition"
+                  on:click={() => togglePairSort('type')}
+                >
+                  <span class="inline-flex items-center gap-1">
+                    {$t ? $t('pairs.col_type') : ''}
+                    {#if pairSortKey === 'type'}<span class="text-[10px]">{pairSortDir === 'asc' ? '▲' : '▼'}</span>{/if}
+                  </span>
+                </th>
+                <th
+                  class="p-3 cursor-pointer select-none hover:text-slate-900 dark:hover:text-white transition"
+                  on:click={() => togglePairSort('original')}
+                >
+                  <span class="inline-flex items-center gap-1">
+                    {$t ? $t('pairs.col_original') : ''}
+                    {#if pairSortKey === 'original'}<span class="text-[10px]">{pairSortDir === 'asc' ? '▲' : '▼'}</span>{/if}
+                  </span>
+                </th>
+                <th
+                  class="p-3 cursor-pointer select-none hover:text-slate-900 dark:hover:text-white transition"
+                  on:click={() => togglePairSort('protected')}
+                >
+                  <span class="inline-flex items-center gap-1">
+                    {$t ? $t('pairs.col_protected') : ''}
+                    {#if pairSortKey === 'protected'}<span class="text-[10px]">{pairSortDir === 'asc' ? '▲' : '▼'}</span>{/if}
+                  </span>
+                </th>
                 <th class="p-3 w-36 text-center">{$t ? $t('pairs.col_actions') : ''}</th>
               </tr>
             </thead>

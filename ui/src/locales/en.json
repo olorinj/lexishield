@@ -417,7 +417,7 @@
     "deselect_all": "Deselect all",
     "deselect_all_tooltip": "Deselect all checked pairs",
     "edit_tooltip": "Edit protected value",
-    "filter_all": "All entity types",
+    "filter_all": "All",
     "learning_btn": "Learning",
     "learning_tooltip": "Review learned structural patterns (Zero-PII) and submit proposals to GitHub",
     "no_pairs": "No mappings in this vault",
@@ -429,7 +429,9 @@
     "subtitle": "Manage, edit, or add confidential token mappings and their substitutes in the active vault.",
     "tip_desc": "Each pair links a confidential token (name, ID, IBAN, email, or secret) with its generated protected value. You can add manual pairs or edit existing ones. Every change syncs immediately with the encrypted vault file.",
     "tip_title": "Token pairs management",
-    "title": "Token pairs"
+    "title": "Token pairs",
+    "filter_protected": "Protected",
+    "filter_ignored": "Ignored"
   },
   "status": {
     "all_marked_omit": "🚫 All entities marked to omit (will not be protected).",
@@ -573,7 +575,8 @@
     "watch_started_restore": "👀 Clipboard monitoring active (restoration).",
     "watch_stopped": "⏸️ Clipboard monitoring stopped.",
     "plain_exported_ok": "Decoded plain text saved",
-    "label_saved_plain_file": "Plain decoded copy"
+    "label_saved_plain_file": "Plain decoded copy",
+    "duplicate_pseudonym_error": "That replacement is already assigned to another original value. Each protected value must be unique."
   },
   "studio": {
     "autocopy_btn": "Auto-copy",

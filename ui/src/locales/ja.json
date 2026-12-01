@@ -57,6 +57,13 @@
     "error": "エラーが発生しました",
     "cancel": "キャンセル",
     "confirm": "確認"
+  },
+  "pairs": {
+    "filter_all": "すべて",
+    "filter_protected": "保護済み",
+    "filter_ignored": "無視"
+  },
+  "status": {
+    "duplicate_pseudonym_error": "その置換値はすでに別の元の値に割り当てられています。各保護値は一意である必要があります。"
   }
 }
-

@@ -57,6 +57,13 @@
     "error": "Wystąpił błąd",
     "cancel": "Anuluj",
     "confirm": "Potwierdź"
+  },
+  "pairs": {
+    "filter_all": "Wszystkie",
+    "filter_protected": "Chronione",
+    "filter_ignored": "Ignorowane"
+  },
+  "status": {
+    "duplicate_pseudonym_error": "To zastąpienie jest już przypisane do innej wartości oryginalnej. Każda chroniona wartość musi być unikalna."
   }
 }
-

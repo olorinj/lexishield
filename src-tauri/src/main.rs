@@ -1161,6 +1161,17 @@ fn update_mapping_pair(
     };
 
     let omitted = pseudonym == "=";
+    if !omitted {
+        if let Some(conflict) = mappings
+            .iter()
+            .find(|m| m.original != original && !m.omitted && m.pseudonym == pseudonym)
+        {
+            return Err(format!(
+                "La sustitución '{}' ya está asignada a '{}'. Cada valor protegido debe ser único.",
+                pseudonym, conflict.original
+            ));
+        }
+    }
     let det_type = detector_type
         .map(|t| t.parse().unwrap_or(DetectorType::Custom(t)))
         .unwrap_or(DetectorType::GenericToken);

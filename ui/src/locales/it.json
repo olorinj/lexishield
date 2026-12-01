@@ -417,7 +417,7 @@
     "deselect_all": "Deseleziona tutti",
     "deselect_all_tooltip": "Deseleziona tutte le coppie selezionate",
     "edit_tooltip": "Modifica valore protetto",
-    "filter_all": "Tutti i tipi di entità",
+    "filter_all": "Tutti",
     "learning_btn": "Apprendimento",
     "learning_tooltip": "Rivedi i modelli strutturali appresi (senza dati sensibili) e invia proposte a GitHub",
     "no_pairs": "Nessuna mappatura in questa cassaforte",
@@ -429,7 +429,9 @@
     "subtitle": "Gestisci, modifica o aggiungi corrispondenze di token riservati e i relativi sostituti nella cassaforte attiva.",
     "tip_desc": "Ogni coppia associa un token riservato (nome, documento, IBAN, e-mail o segreto) al suo valore protetto. Puoi aggiungere coppie manuali o modificare quelle esistenti. Ogni modifica viene sincronizzata immediatamente con il file cifrato della cassaforte.",
     "tip_title": "Gestione delle coppie di token",
-    "title": "Coppie di token"
+    "title": "Coppie di token",
+    "filter_protected": "Protetti",
+    "filter_ignored": "Ignorati"
   },
   "status": {
     "all_marked_omit": "🚫 Tutte le entità contrassegnate come omesse (non verranno protette).",
@@ -573,7 +575,8 @@
     "watch_started_restore": "👀 Monitoraggio degli appunti attivo (ripristino).",
     "watch_stopped": "⏸️ Monitoraggio degli appunti fermato.",
     "plain_exported_ok": "Testo semplice decodificato salvato",
-    "label_saved_plain_file": "Copia in chiaro decodificata"
+    "label_saved_plain_file": "Copia in chiaro decodificata",
+    "duplicate_pseudonym_error": "Questa sostituzione è già assegnata a un altro valore originale. Ogni valore protetto deve essere univoco."
   },
   "studio": {
     "autocopy_btn": "Copia automatica",

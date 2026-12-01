@@ -417,7 +417,7 @@
     "deselect_all": "Auswahl aufheben",
     "deselect_all_tooltip": "Auswahl aller markierten Paare aufheben",
     "edit_tooltip": "Geschützten Wert bearbeiten",
-    "filter_all": "Alle Entitätstypen",
+    "filter_all": "Alle",
     "learning_btn": "Lernmuster",
     "learning_tooltip": "Gelernte Strukturmuster (ohne sensible Daten) prüfen und auf GitHub teilen",
     "no_pairs": "Keine Zuordnungen in diesem Tresor",
@@ -429,7 +429,9 @@
     "subtitle": "Verwalten, bearbeiten oder ergänzen Sie Zuordnungen vertraulicher Token und ihrer Ersatzwerte im aktiven Tresor.",
     "tip_desc": "Jedes Paar verknüpft ein vertrauliches Token (Name, Ausweis, IBAN, E-Mail oder Geheimnis) mit seinem geschützten Ersatzwert. Sie können Paare manuell hinzufügen oder bearbeiten. Jede Änderung wird sofort mit der verschlüsselten Tresordatei synchronisiert.",
     "tip_title": "Verwaltung von Token-Paaren",
-    "title": "Token-Paare"
+    "title": "Token-Paare",
+    "filter_protected": "Geschützt",
+    "filter_ignored": "Ignoriert"
   },
   "status": {
     "all_marked_omit": "🚫 Alle Entitäten zum Auslassen markiert (werden nicht geschützt).",
@@ -573,7 +575,8 @@
     "watch_started_restore": "👀 Zwischenablage-Überwachung aktiv (Wiederherstellung).",
     "watch_stopped": "⏸️ Zwischenablage-Überwachung angehalten.",
     "plain_exported_ok": "Dekodierter Klartext gespeichert",
-    "label_saved_plain_file": "Dekodierte Klartextkopie"
+    "label_saved_plain_file": "Dekodierte Klartextkopie",
+    "duplicate_pseudonym_error": "Diese Ersetzung ist bereits einem anderen Originalwert zugewiesen. Jeder geschützte Wert muss eindeutig sein."
   },
   "studio": {
     "autocopy_btn": "Auto-Kopieren",

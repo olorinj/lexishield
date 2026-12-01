@@ -57,6 +57,13 @@
     "error": "Er is een fout opgetreden",
     "cancel": "Annuleren",
     "confirm": "Bevestigen"
+  },
+  "pairs": {
+    "filter_all": "Alle",
+    "filter_protected": "Beschermd",
+    "filter_ignored": "Genegeerd"
+  },
+  "status": {
+    "duplicate_pseudonym_error": "Deze vervanging is al toegewezen aan een andere oorspronkelijke waarde. Elke beschermde waarde moet uniek zijn."
   }
 }
-

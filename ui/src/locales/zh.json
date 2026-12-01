@@ -417,7 +417,7 @@
     "deselect_all": "取消全选",
     "deselect_all_tooltip": "取消选择所有已勾选的映射对",
     "edit_tooltip": "编辑受保护值",
-    "filter_all": "所有实体类型",
+    "filter_all": "全部",
     "learning_btn": "结构学习",
     "learning_tooltip": "审查已学习的结构模式（零隐私数据）并向 GitHub 提交建议",
     "no_pairs": "此保管库中暂无映射记录",
@@ -429,7 +429,9 @@
     "subtitle": "在当前活跃保管库中管理、编辑或新增机密标记及其替代值映射。",
     "tip_desc": "每组映射对将一个机密标记（姓名、证件号、银行账号、邮箱或密钥）与其生成的受保护值关联。您可以手动添加或编辑现有条目，所有修改均会立即加密同步至保管库文件。",
     "tip_title": "标记映射对管理",
-    "title": "标记映射对"
+    "title": "标记映射对",
+    "filter_protected": "已保护",
+    "filter_ignored": "已忽略"
   },
   "status": {
     "all_marked_omit": "🚫 所有实体已标记为忽略（不进行保护）。",
@@ -573,7 +575,8 @@
     "watch_started_restore": "👀 剪贴板实时监控已激活（还原模式）。",
     "watch_stopped": "⏸️ 剪贴板实时监控已停止。",
     "plain_exported_ok": "已保存解码后的纯文本",
-    "label_saved_plain_file": "解码明文副本"
+    "label_saved_plain_file": "解码明文副本",
+    "duplicate_pseudonym_error": "该替换值已分配给另一个原始值。每个受保护的值必须唯一。"
   },
   "studio": {
     "autocopy_btn": "自动复制",

@@ -52,6 +52,13 @@
     "error": "Ocorreu um erro",
     "cancel": "Cancelar",
     "confirm": "Confirmar"
+  },
+  "pairs": {
+    "filter_all": "Todos",
+    "filter_protected": "Protegidos",
+    "filter_ignored": "Ignorados"
+  },
+  "status": {
+    "duplicate_pseudonym_error": "Essa substituição já está atribuída a outro valor original. Cada valor protegido deve ser único."
   }
 }
-

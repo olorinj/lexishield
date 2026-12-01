@@ -417,7 +417,7 @@
     "deselect_all": "Deseleccionar todos",
     "deselect_all_tooltip": "Deseleccionar todos los pares marcados",
     "edit_tooltip": "Editar valor protegido",
-    "filter_all": "Todas las entidades",
+    "filter_all": "Todos",
     "learning_btn": "Aprendizaje",
     "learning_tooltip": "Revisar patrones estructurales aprendidos (sin datos sensibles) y enviar propuestas a GitHub",
     "no_pairs": "No hay mapeos en esta bóveda",
@@ -429,7 +429,9 @@
     "subtitle": "Gestiona, edita o añade correspondencias de tokens confidenciales y sus sustitutos en la bóveda activa.",
     "tip_desc": "Cada par asocia un token confidencial (nombre, DNI, IBAN, correo o secreto) con su valor protegido generado. Puedes añadir pares manuales o editar los existentes. Toda modificación se sincroniza inmediatamente con el archivo cifrado de la bóveda.",
     "tip_title": "Gestión de pares de tokens",
-    "title": "Pares de tokens"
+    "title": "Pares de tokens",
+    "filter_protected": "Protegidos",
+    "filter_ignored": "Ignorados"
   },
   "status": {
     "all_marked_omit": "🚫 Todas las entidades marcadas para omitir (no se protegerán).",
@@ -573,7 +575,8 @@
     "watch_started_restore": "👀 Monitorización del portapapeles activa (restauración).",
     "watch_stopped": "⏸️ Monitorización del portapapeles detenida.",
     "plain_exported_ok": "Texto plano decodificado guardado",
-    "label_saved_plain_file": "Copia en plano decodificada"
+    "label_saved_plain_file": "Copia en plano decodificada",
+    "duplicate_pseudonym_error": "Esa sustitución ya está asignada a otro valor original. Cada valor protegido debe ser único."
   },
   "studio": {
     "autocopy_btn": "Auto-copiar",
