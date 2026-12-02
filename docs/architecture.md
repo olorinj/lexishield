@@ -316,3 +316,34 @@ flowchart TD
     H -- "Sí (acierto en RAM)" --> I["Reutiliza RegExp y Map ya compilados"]
     H -- "No (fallo en RAM)" --> J["Compila RegExp una sola vez y guarda en RAM (sin disco)"]
 ```
+
+---
+
+### Grafo General End-to-End e Índice de Diagramas por Módulo
+
+```mermaid
+flowchart TD
+    CLI["CLI (src/main.rs)"] --> Engine["LexiShield Engine (src/engine/mod.rs)"]
+    GUI["GUI Svelte (ui/src/App.svelte)"] --> IPC["Tauri IPC (src-tauri/src/main.rs)"]
+    IPC --> Engine
+
+    Engine --> Encoded["Cargas Codificadas (encoded_content.rs)"]
+    Engine --> MappingMgr["MappingManager (mapping_manager.rs)"]
+    Engine --> Detectors["DetectorRegistry (src/detectors/*)"]
+    Engine --> Adapters["FormatOrchestrator (src/format_adapters/*)"]
+    Adapters --> Replacer["CompiledReplacer (replacer.rs)"]
+    Engine --> Validator["Validator (validator.rs)"]
+
+    Engine --> Vault["VaultManager & Crypto (vault.rs, crypto.rs)"]
+    Vault --> Backup["Backup Bzip2+AES (backup.rs)"]
+    IPC --> Clip["Clipboard & Learning (clipboard.rs, learning.rs)"]
+    Engine --> Infra["Config, Cache & Logger (config.rs, cache.rs, logger.rs)"]
+```
+
+| Capa / Módulo | Documento de Diagramas |
+| :--- | :--- |
+| **CLI y Motor Core** (`main.rs`, `engine/*`) | [01-engine-and-cli.md](diagrams/01-engine-and-cli.md) |
+| **Detectores** (`detectors/*`) | [02-detectors.md](diagrams/02-detectors.md) |
+| **Adaptadores de Formato** (`format_adapters/*`) | [03-format-adapters.md](diagrams/03-format-adapters.md) |
+| **Bóveda, Seguridad e Infraestructura** | [04-vault-security-infra.md](diagrams/04-vault-security-infra.md) |
+| **Canal IPC Tauri y GUI** (`src-tauri`, `App.svelte`) | [05-tauri-ipc-and-gui.md](diagrams/05-tauri-ipc-and-gui.md) |
