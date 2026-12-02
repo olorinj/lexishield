@@ -248,6 +248,16 @@
   }
   let lastReport = null;
   let vaultMappings = [];
+  let showPartialMatchModal = false;
+  let partialMatchCandidates = [];
+  let applyingPartialMatches = false;
+  const PAIRS_CHUNK_SIZE = 100;
+  let pairsRenderLimit = PAIRS_CHUNK_SIZE;
+  // Caché estrictamente en memoria RAM para compilación de regex de resaltado (sin escritura en disco)
+  const highlightCacheRam = {
+    protected: { vaultRef: null, detectedRef: null, customRef: null, map: null, regex: null },
+    clear: { vaultRef: null, detectedRef: null, customRef: null, map: null, regex: null }
+  };
   let studioDirection = "obfuscate";
   let studioDragTarget = "deobfuscated";
   let rawEncodedPasteBuffer = "";
@@ -740,36 +750,54 @@
         return escapeHtml(text);
       }
 
-      // Filtrar términos no vacíos, omitidos y deduplicar por seudónimo
-      const terms = [];
-      const seen = new Set();
-      for (const item of searchList) {
-        if (item.omitted || !item.pseudonym || item.pseudonym === "=" || item.pseudonym.trim().length < 2) continue;
-        if (!seen.has(item.pseudonym)) {
-          seen.add(item.pseudonym);
-          terms.push({
-            pseudonym: item.pseudonym,
-            original: item.original,
-            detector_type: item.detector_type
-          });
+      const cache = highlightCacheRam.protected;
+      const isCustom = Boolean(customItems && customItems.length > 0);
+      const cacheHit = isCustom
+        ? (cache.customRef === customItems && cache.regex)
+        : (cache.customRef === null && cache.vaultRef === vaultMappings && cache.detectedRef === detectedItems && cache.regex);
+
+      let pseudoMap = cacheHit ? cache.map : null;
+      let combinedRegex = cacheHit ? cache.regex : null;
+
+      if (!cacheHit) {
+        // Filtrar términos no vacíos, omitidos y deduplicar por seudónimo
+        const terms = [];
+        const seen = new Set();
+        for (const item of searchList) {
+          if (item.omitted || !item.pseudonym || item.pseudonym === "=" || item.pseudonym.trim().length < 2) continue;
+          if (!seen.has(item.pseudonym)) {
+            seen.add(item.pseudonym);
+            terms.push({
+              pseudonym: item.pseudonym,
+              original: item.original,
+              detector_type: item.detector_type
+            });
+          }
         }
+
+        if (terms.length === 0) {
+          return escapeHtml(text);
+        }
+
+        // Ordenar de mayor a menor longitud para priorizar coincidencias más específicas
+        terms.sort((a, b) => b.pseudonym.length - a.pseudonym.length);
+
+        pseudoMap = new Map();
+        const escapedTerms = [];
+        for (const t of terms) {
+          pseudoMap.set(t.pseudonym, t);
+          escapedTerms.push(t.pseudonym.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+        }
+
+        combinedRegex = new RegExp(`(${escapedTerms.join('|')})`, 'g');
+        cache.vaultRef = isCustom ? null : vaultMappings;
+        cache.detectedRef = isCustom ? null : detectedItems;
+        cache.customRef = isCustom ? customItems : null;
+        cache.map = pseudoMap;
+        cache.regex = combinedRegex;
       }
 
-      if (terms.length === 0) {
-        return escapeHtml(text);
-      }
-
-      // Ordenar de mayor a menor longitud para priorizar coincidencias más específicas
-      terms.sort((a, b) => b.pseudonym.length - a.pseudonym.length);
-
-      const pseudoMap = new Map();
-      const escapedTerms = [];
-      for (const t of terms) {
-        pseudoMap.set(t.pseudonym, t);
-        escapedTerms.push(t.pseudonym.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-      }
-
-      const combinedRegex = new RegExp(`(${escapedTerms.join('|')})`, 'g');
+      combinedRegex.lastIndex = 0;
       let result = "";
       let lastIdx = 0;
       let match;
@@ -798,50 +826,68 @@
       return result;
     }
 
-    // Para texto claro: búsqueda exacta en una sola pasada lineal sobre el string bruto original
+    // Para texto claro: búsqueda exacta en una sola pasada lineal sobre el string bruto original (con caché en RAM)
     const knownItems = (customItems && customItems.length > 0) ? customItems : mergedDefaultItems();
     if (!knownItems || knownItems.length === 0) {
       return escapeHtml(text);
     }
 
-    // Filtrar términos no vacíos, omitidos y deduplicar
-    const terms = [];
-    const seen = new Set();
-    for (const item of knownItems) {
-      if (item.omitted || item.pseudonym === "=" || !item.original || item.original.trim().length < 2) continue;
-      if (!seen.has(item.original)) {
-        seen.add(item.original);
-        terms.push({
-          original: item.original,
-          detector_type: item.detector_type
-        });
-      }
-    }
+    const cache = highlightCacheRam.clear;
+    const isCustom = Boolean(customItems && customItems.length > 0);
+    const cacheHit = isCustom
+      ? (cache.customRef === customItems && cache.regex)
+      : (cache.customRef === null && cache.vaultRef === vaultMappings && cache.detectedRef === detectedItems && cache.regex);
 
-    if (terms.length === 0) {
-      return escapeHtml(text);
-    }
+    let termMap = cacheHit ? cache.map : null;
+    let combinedRegex = cacheHit ? cache.regex : null;
 
-    // Ordenar de mayor a menor longitud para priorizar coincidencias más específicas
-    terms.sort((a, b) => b.original.length - a.original.length);
-
-    const termMap = new Map();
-    const escapedTerms = [];
-    for (const t of terms) {
-      termMap.set(t.original, t.detector_type);
-      const esc = t.original.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      escapedTerms.push(esc);
-      // Si el término original contiene puntos pero no barras invertidas (ej: 10.155.69.21),
-      // admitir también la variante escapada (ej: 10\.155\.69\.21) típica en expresiones regulares
-      if (t.original.includes('.') && !t.original.includes('\\')) {
-        const variantEsc = esc.replace(/\\\./g, '(?:\\\\\\.|\\.)');
-        if (variantEsc !== esc) {
-          escapedTerms.push(variantEsc);
+    if (!cacheHit) {
+      // Filtrar términos no vacíos, omitidos y deduplicar
+      const terms = [];
+      const seen = new Set();
+      for (const item of knownItems) {
+        if (item.omitted || item.pseudonym === "=" || !item.original || item.original.trim().length < 2) continue;
+        if (!seen.has(item.original)) {
+          seen.add(item.original);
+          terms.push({
+            original: item.original,
+            detector_type: item.detector_type
+          });
         }
       }
+
+      if (terms.length === 0) {
+        return escapeHtml(text);
+      }
+
+      // Ordenar de mayor a menor longitud para priorizar coincidencias más específicas
+      terms.sort((a, b) => b.original.length - a.original.length);
+
+      termMap = new Map();
+      const escapedTerms = [];
+      for (const t of terms) {
+        termMap.set(t.original, t.detector_type);
+        const esc = t.original.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        escapedTerms.push(esc);
+        // Si el término original contiene puntos pero no barras invertidas (ej: 10.155.69.21),
+        // admitir también la variante escapada (ej: 10\.155\.69\.21) típica en expresiones regulares
+        if (t.original.includes('.') && !t.original.includes('\\')) {
+          const variantEsc = esc.replace(/\\\./g, '(?:\\\\\\.|\\.)');
+          if (variantEsc !== esc) {
+            escapedTerms.push(variantEsc);
+          }
+        }
+      }
+
+      combinedRegex = new RegExp(`(${escapedTerms.join('|')})`, 'g');
+      cache.vaultRef = isCustom ? null : vaultMappings;
+      cache.detectedRef = isCustom ? null : detectedItems;
+      cache.customRef = isCustom ? customItems : null;
+      cache.map = termMap;
+      cache.regex = combinedRegex;
     }
 
-    const combinedRegex = new RegExp(`(${escapedTerms.join('|')})`, 'g');
+    combinedRegex.lastIndex = 0;
     let result = "";
     let lastIdx = 0;
     let match;
@@ -1273,6 +1319,88 @@
     }
   }
 
+  function findPartialWordCandidates(clearText, protectedText, mappings) {
+    if (!clearText || !protectedText || !mappings || mappings.length === 0) return [];
+    const activeTokens = [];
+    const vaultOriginals = new Set();
+    for (const m of mappings) {
+      if (!m || !m.original) continue;
+      vaultOriginals.add(m.original);
+      if (!m.omitted && m.pseudonym !== "=" && m.original.trim().length >= 3) {
+        activeTokens.push({
+          original: m.original,
+          detectorType: getDetectorName(m.detector_type) || "Custom"
+        });
+      }
+    }
+    if (activeTokens.length === 0) return [];
+
+    // Extraer palabras únicas del texto claro que sigan presentes sin codificar en el texto protegido
+    const wordMatches = clearText.match(/[\p{L}\p{N}_-]{4,}/gu);
+    if (!wordMatches) return [];
+    const seenWords = new Set();
+    const candidates = [];
+
+    for (const word of wordMatches) {
+      if (seenWords.has(word) || vaultOriginals.has(word)) continue;
+      seenWords.add(word);
+      if (!protectedText.includes(word)) continue;
+
+      for (const tok of activeTokens) {
+        if (word.length > tok.original.length && word.includes(tok.original)) {
+          candidates.push({
+            fullWord: word,
+            matchedPart: tok.original,
+            detectorType: tok.detectorType,
+            selected: true
+          });
+          break;
+        }
+      }
+      if (candidates.length >= 50) break;
+    }
+    return candidates;
+  }
+
+  async function confirmPartialMatchProtection() {
+    const selected = partialMatchCandidates.filter(c => c.selected);
+    if (selected.length === 0) {
+      showPartialMatchModal = false;
+      partialMatchCandidates = [];
+      return;
+    }
+    applyingPartialMatches = true;
+    try {
+      let updated = vaultMappings;
+      for (const item of selected) {
+        let pseudo = autoGeneratePseudonym(item.fullWord, item.detectorType);
+        if (!pseudo || hasDuplicatePseudonym(item.fullWord, pseudo)) {
+          pseudo = `${item.detectorType.toUpperCase()}_${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+        }
+        updated = await invokeTauri("update_mapping_pair", {
+          vaultPath: pairsSelectedVault || vaultPath,
+          password: password || null,
+          original: item.fullWord,
+          pseudonym: pseudo,
+          detectorType: item.detectorType
+        });
+      }
+      vaultMappings = updated;
+      showPartialMatchModal = false;
+      partialMatchCandidates = [];
+      await handleObfuscate();
+    } catch (e) {
+      alert(`${tr("status.pair_add_error")} ${e}`);
+    } finally {
+      applyingPartialMatches = false;
+    }
+  }
+
+  function dismissPartialMatchModal() {
+    showPartialMatchModal = false;
+    partialMatchCandidates = [];
+  }
+
   // Operaciones del Studio
   async function handleObfuscate() {
     if (!inputText.trim()) {
@@ -1314,6 +1442,11 @@
       const copiedMsg = autoCopyToClipboard && res.obfuscated_text ? tr("status.copied_Clipboard_suffix") : "";
       showStudioToast(`🛡️ ${res.report.replacements_applied} ${tr("status.tokens_protected_unit")}${copiedMsg}`, "success", !!copiedMsg);
       refreshVaultsList();
+      const partialCandidates = findPartialWordCandidates(inputText, res.obfuscated_text, vaultMappings);
+      if (partialCandidates.length > 0) {
+        partialMatchCandidates = partialCandidates;
+        showPartialMatchModal = true;
+      }
     } catch (err) {
       statusMessage = `${tr("status.protect_error")} ${err}`;
     } finally {
@@ -2990,11 +3123,14 @@
     }
   }
 
+  $: selectedPairKeysSet = new Set(selectedPairKeys);
+
   $: filteredPairs = (() => {
+    const searchLower = pairSearch.trim().toLowerCase();
     const filtered = vaultMappings.filter(item => {
-      const matchesSearch = !pairSearch ||
-        item.original.toLowerCase().includes(pairSearch.toLowerCase()) ||
-        item.pseudonym.toLowerCase().includes(pairSearch.toLowerCase());
+      const matchesSearch = !searchLower ||
+        item.original.toLowerCase().includes(searchLower) ||
+        item.pseudonym.toLowerCase().includes(searchLower);
       const matchesType = pairTypeFilter === "all" || getDetectorName(item.detector_type) === pairTypeFilter;
       const isIgnored = item.omitted || item.pseudonym === "=";
       const matchesVisibility =
@@ -3021,6 +3157,42 @@
       return dir * va.localeCompare(vb, undefined, { sensitivity: "base" });
     });
   })();
+
+  $: {
+    // Reiniciar paginación en RAM al cambiar filtros u ordenación
+    void pairSearch;
+    void pairTypeFilter;
+    void pairVisibilityFilter;
+    void pairSortKey;
+    void pairSortDir;
+    pairsRenderLimit = PAIRS_CHUNK_SIZE;
+  }
+
+  $: visiblePairs = filteredPairs.slice(0, pairsRenderLimit);
+
+  function loadMorePairsChunk() {
+    if (pairsRenderLimit < filteredPairs.length) {
+      pairsRenderLimit = Math.min(filteredPairs.length, pairsRenderLimit + PAIRS_CHUNK_SIZE);
+    }
+  }
+
+  function observePairsLoadMore(node) {
+    if (typeof IntersectionObserver === "undefined") return {};
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some(e => e.isIntersecting)) {
+          loadMorePairsChunk();
+        }
+      },
+      { rootMargin: "200px" }
+    );
+    observer.observe(node);
+    return {
+      destroy() {
+        observer.disconnect();
+      }
+    };
+  }
 
   // Operaciones de la Pestaña Bóvedas y Backups
   async function refreshVaultsList() {
@@ -4426,12 +4598,12 @@
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-200 dark:divide-white/5 text-slate-700 dark:text-slate-300">
-              {#each filteredPairs as item}
+              {#each visiblePairs as item (item.original)}
                 <tr class="hover:bg-black/5 dark:hover:bg-white/5 transition {item.omitted || item.pseudonym === '=' ? 'opacity-80 bg-amber-500/5' : ''}">
                   <td class="p-3 text-center">
                     <input
                       type="checkbox"
-                      checked={selectedPairKeys.includes(item.original)}
+                      checked={selectedPairKeysSet.has(item.original)}
                       on:change={(e) => {
                         if (e.target.checked) {
                           selectedPairKeys = [...selectedPairKeys, item.original];
@@ -4505,6 +4677,20 @@
                   </td>
                 </tr>
               {/each}
+              {#if visiblePairs.length < filteredPairs.length}
+                <tr use:observePairsLoadMore>
+                  <td colspan="5" class="p-3 text-center text-xs text-slate-500 dark:text-slate-400 bg-slate-50/60 dark:bg-slate-900/40">
+                    <span>{visiblePairs.length} / {filteredPairs.length}</span>
+                    <button
+                      type="button"
+                      on:click={loadMorePairsChunk}
+                      class="ml-3 px-2.5 py-1 rounded-lg bg-primary-500/15 text-primary-700 dark:text-primary-300 font-semibold hover:bg-primary-500/25 transition"
+                    >
+                      + {Math.min(PAIRS_CHUNK_SIZE, filteredPairs.length - visiblePairs.length)}
+                    </button>
+                  </td>
+                </tr>
+              {/if}
             </tbody>
           </table>
         </div>
@@ -5721,6 +5907,53 @@
             </button>
           </div>
         </form>
+      </div>
+    </div>
+  {/if}
+
+  <!-- Modal de Confirmación de Coincidencias Parciales -->
+  {#if showPartialMatchModal}
+    <div class="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
+      <div in:slide={{ duration: 200 }} class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-2xl p-6 max-w-lg w-full shadow-2xl space-y-4">
+        <h3 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+          <span>🔍</span> {$t ? $t('modals.partial_match_title') : ''}
+        </h3>
+        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+          {$t ? $t('modals.partial_match_desc') : ''}
+        </p>
+
+        <div class="max-h-60 overflow-y-auto divide-y divide-slate-200 dark:divide-white/10 border border-slate-200 dark:border-white/10 rounded-xl">
+          {#each partialMatchCandidates as cand}
+            <label class="flex items-center justify-between gap-3 p-2.5 text-xs hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <input type="checkbox" bind:checked={cand.selected} class="rounded accent-primary-500" />
+                <span class="font-mono font-semibold text-amber-600 dark:text-amber-300 truncate">{cand.fullWord}</span>
+              </div>
+              <span class="text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
+                ({cand.matchedPart} · {getFriendlyDetectorLabel(cand.detectorType)})
+              </span>
+            </label>
+          {/each}
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button
+            type="button"
+            disabled={applyingPartialMatches}
+            on:click={dismissPartialMatchModal}
+            class="px-4 py-2 bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 font-semibold rounded-xl border border-slate-300 dark:border-white/10 text-xs"
+          >
+            {$t ? $t('modals.partial_match_skip') : ''}
+          </button>
+          <button
+            type="button"
+            disabled={applyingPartialMatches}
+            on:click={confirmPartialMatchProtection}
+            class="px-5 py-2 bg-primary-600 hover:bg-primary-500 text-slate-950 font-bold rounded-xl shadow-md shadow-primary-500/20 text-xs disabled:opacity-50"
+          >
+            {$t ? $t('modals.partial_match_confirm') : ''}
+          </button>
+        </div>
       </div>
     </div>
   {/if}

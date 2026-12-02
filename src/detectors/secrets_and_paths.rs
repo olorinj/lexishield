@@ -30,10 +30,12 @@ static XML_ADD_KEY_SECRET_REGEX: LazyLock<Regex> = LazyLock::new(|| {
     .expect("Regex de <add key=secret value=...> válida")
 });
 
-// 4. Rutas Windows con unidad (C:\...) o UNC (\\server\share\...)
+// 4. Rutas Windows con unidad (C:\...) excluyendo comillas tipográficas y texto libre tras espacios en el segmento final
 static WINDOWS_PATH_REGEX: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"(?i)\b[a-z]:\\(?:[^\\/:*?"<>|\r\n\t,;'"`]+\\)*[^\\/:*?"<>|\r\n\t,;'"`]*"#)
-        .expect("Regex de rutas Windows válida")
+    Regex::new(
+        r#"(?i)\b[a-z]:\\(?:[^\\/:*?"<>|\r\n\t,;'"`\u{2018}\u{2019}\u{201C}\u{201D}«»]{1,80}\\)*[^\\/:*?"<>|\s,;'"`\u{2018}\u{2019}\u{201C}\u{201D}«»]*"#,
+    )
+    .expect("Regex de rutas Windows válida")
 });
 
 // 5. Rutas Unix de aplicación/usuario (/var/www/..., /home/..., /opt/..., /srv/..., /etc/...) y rutas web relativas (/extranet/error.aspx)
@@ -157,9 +159,14 @@ impl FilePathDetector {
         let mut matches = Vec::new();
 
         for m in WINDOWS_PATH_REGEX.find_iter(text) {
-            let raw = m.as_str();
+            let mut raw = m.as_str();
+            let mut end = m.end();
+            while raw.ends_with('.') && raw.len() > 3 {
+                raw = &raw[..raw.len() - 1];
+                end -= 1;
+            }
             if raw.len() >= 4 && !is_generic_os_path(raw) {
-                matches.push((m.start(), m.end(), raw));
+                matches.push((m.start(), end, raw));
             }
         }
 
@@ -289,5 +296,29 @@ mod tests {
         let win_pseudo = det.generate_pseudonym(r"c:\inetpub\wwwroot\extranet\web.config");
         assert!(win_pseudo.starts_with(r"c:\app_path_"));
         assert!(win_pseudo.ends_with(".config"));
+    }
+
+    #[test]
+    fn test_file_path_detector_does_not_swallow_prose_or_smart_quotes() {
+        let det = FilePathDetector::new();
+        let sample_windows_prose =
+            "\"C:\\Windows\u{2019} y a un servidor con direccionamiento IP privado";
+        let found_prose: Vec<&str> = det
+            .find_matches(sample_windows_prose)
+            .into_iter()
+            .map(|m| m.2)
+            .collect();
+        assert!(
+            found_prose.is_empty(),
+            "No debe capturar C:\\Windows ni la frase posterior: {found_prose:?}"
+        );
+
+        let sample_web_config = "c:\\inetpub\\wwwroot\\extranet\\web.config\u{201D}. Este fichero contiene informaci\u{00f3}n sin cifrar como \u{201C}";
+        let found_cfg: Vec<&str> = det
+            .find_matches(sample_web_config)
+            .into_iter()
+            .map(|m| m.2)
+            .collect();
+        assert_eq!(found_cfg, vec![r"c:\inetpub\wwwroot\extranet\web.config"]);
     }
 }

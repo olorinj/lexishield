@@ -217,6 +217,8 @@ La capa gráfica de LexiShield adopta una arquitectura desacoplada basada en **T
 flowchart TD
     subgraph Frontend["Frontend SPA (Svelte 4 + TailwindCSS)"]
         UI["Vistas (Transformación, Scanner, Pairs, Vaults, Watch, Config, Logs)"]
+        RamCache["Cachés en RAM (highlightCacheRam, selectedPairKeysSet, visiblePairs)"]
+        PartialCheck["Detección de Coincidencias Parciales (findPartialWordCandidates)"]
         State["Estado Reactivo Local (localStorage, Svelte Stores)"]
         A11y["Componentes Accesibles (Modales, Help Dialogs)"]
     end
@@ -229,14 +231,18 @@ flowchart TD
     subgraph Backend["Backend Nativo en Rust (src-tauri & Core)"]
         TauriCore["Controlador Tauri (main.rs)"]
         LexiEngine["LexiShield Engine (Protección, Restauración, Detectores, Parsers)"]
+        FilePathDet["FilePathDetector (WINDOWS_PATH_REGEX + is_generic_os_path)"]
         ArgonVault["Gestor de Bóvedas (Argon2id + ChaCha20)"]
         BzipComp["Módulo de Backup (Bzip2 + AES-256)"]
         ClipMon["Monitor de Portapapeles en Segundo Plano"]
     end
 
     UI -->|invoke| Cmds
+    UI --> RamCache
+    UI --> PartialCheck
     Cmds --> TauriCore
     TauriCore --> LexiEngine
+    LexiEngine --> FilePathDet
     TauriCore --> ArgonVault
     TauriCore --> BzipComp
     TauriCore --> ClipMon
@@ -265,3 +271,48 @@ flowchart TD
 - **Filtrado de Visibilidad:** Permite alternar entre **Todos**, **Protegidos** (`!omitted && pseudonym !== "="`) e **Ignorados** (`omitted || pseudonym === "="`), combinado con búsqueda textual y filtro por tipo de detector.
 - **Ordenación por Cabeceras:** Las columnas **Tipo**, **Original** y **Protegido** admiten ordenación ascendente, descendente y retorno al orden natural mediante `localeCompare`.
 - **Unicidad de Sustituciones Manuales:** Tanto el frontend (`hasDuplicatePseudonym` en `ui/src/App.svelte`) como el backend (`update_mapping_pair` en `src-tauri/src/main.rs`) impiden asignar un mismo valor protegido (distinto de `"="`) a dos valores originales diferentes, garantizando la reversibilidad determinista al restaurar.
+
+---
+
+### Diagramas de Funciones Clave (Mermaid)
+
+#### 1. Detección y confirmación de coincidencias parciales (`findPartialWordCandidates` / `confirmPartialMatchProtection`)
+```mermaid
+flowchart TD
+    A["handleObfuscate() completa obfuscate_content"] --> B["findPartialWordCandidates(clearText, protectedText, mappings)"]
+    B --> C["Extraer palabras únicas de clearText aún presentes sin codificar en protectedText"]
+    C --> D{"¿Alguna palabra contiene un token activo como subcadena?"}
+    D -- "No" --> E["Fin sin modal"]
+    D -- "Sí" --> F["Abrir modal con checkboxes (showPartialMatchModal = true)"]
+    F --> G{"Decisión del usuario"}
+    G -- "Omitir" --> H["dismissPartialMatchModal()"]
+    G -- "Proteger seleccionadas" --> I["confirmPartialMatchProtection()"]
+    I --> J["Generar seudónimo único y llamar update_mapping_pair"]
+    J --> K["Re-ejecutar handleObfuscate() sobre el texto actual"]
+```
+
+#### 2. Detector de rutas Windows (`FilePathDetector::find_matches`)
+```mermaid
+flowchart TD
+    A["Entrada de texto en FilePathDetector::find_matches"] --> B["WINDOWS_PATH_REGEX"]
+    B --> C["Segmentos de directorio: excluye comillas tipográficas (‘ ’ “ ” « »)"]
+    C --> D["Segmento final: excluye espacios (\\s) y comillas tipográficas"]
+    D --> E["Recortar puntos finales de frase ('.')"]
+    E --> F{"¿is_generic_os_path(raw)?"}
+    F -- "Sí (ej. C:\\Windows)" --> G["Descartar ruta genérica del SO"]
+    F -- "No (ej. c:\\inetpub\\...\\web.config)" --> H["Emitir coincidencia exacta FilePath"]
+```
+
+#### 3. Carga incremental por bloques y cachés en RAM (`visiblePairs` / `highlightCacheRam`)
+```mermaid
+flowchart TD
+    A["vaultMappings (>1000 pares)"] --> B["filteredPairs: filtra con searchLower precalculado y ordena"]
+    B --> C["visiblePairs = filteredPairs.slice(0, pairsRenderLimit)"]
+    C --> D["Renderiza bloque inicial de 100 filas en DOM"]
+    D --> E["Centinela con IntersectionObserver (observePairsLoadMore)"]
+    E -- "Scroll alcanza el final" --> F["loadMorePairsChunk() suma +100 filas"]
+    A --> G["renderHighlightedTokens()"]
+    G --> H{"¿Mismas referencias en highlightCacheRam?"}
+    H -- "Sí (acierto en RAM)" --> I["Reutiliza RegExp y Map ya compilados"]
+    H -- "No (fallo en RAM)" --> J["Compila RegExp una sola vez y guarda en RAM (sin disco)"]
+```

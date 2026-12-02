@@ -392,7 +392,11 @@
     "unlock_title": "Cassaforte cifrata rilevata",
     "drop_save_plain_title": "Salva anche una copia in testo semplice decodificato con un altro nome",
     "drop_save_plain_desc": "Espande i payload Base64, Hex o URL e i delimitatori SAP IDoc in testo semplice senza offuscare.",
-    "drop_plain_suffix_label": "Suffisso della copia in chiaro:"
+    "drop_plain_suffix_label": "Suffisso della copia in chiaro:",
+    "partial_match_title": "Parole complete con corrispondenze parziali",
+    "partial_match_desc": "Sono state rilevate parole complete che contengono un valore protetto ma escluse dai limiti di parola. Seleziona quali proteggere per intero:",
+    "partial_match_skip": "Salta",
+    "partial_match_confirm": "Proteggi selezionate"
   },
   "pairs": {
     "btn_add_pair": "Aggiungi coppia",

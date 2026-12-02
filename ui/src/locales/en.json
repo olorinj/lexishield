@@ -392,7 +392,11 @@
     "unlock_title": "Encrypted vault detected",
     "drop_save_plain_title": "Also save decoded plain copy with another name",
     "drop_save_plain_desc": "Expands readable Base64, Hex, or URL payloads and SAP IDoc control delimiters into plain text without obfuscating.",
-    "drop_plain_suffix_label": "Plain copy suffix:"
+    "drop_plain_suffix_label": "Plain copy suffix:",
+    "partial_match_title": "Full words containing partial matches",
+    "partial_match_desc": "Full words containing an already-protected value were found but skipped due to strict word boundaries. Select which ones to protect in full:",
+    "partial_match_skip": "Skip",
+    "partial_match_confirm": "Protect selected"
   },
   "pairs": {
     "btn_add_pair": "Add pair",

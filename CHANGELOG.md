@@ -7,10 +7,16 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ## [No publicado]
 
+### Añadido
+- **Detección interactiva de coincidencias parciales (`ui/src/App.svelte`):** Tras proteger un texto, si algún token activo aparece como subcadena dentro de una palabra completa no codificada por `strict_word_boundaries`, se muestra un diálogo de confirmación para incluir y proteger las palabras completas seleccionadas.
+- **Documentación y diagramas Mermaid (`docs/architecture.md`, `README.md`):** Añadidos diagramas Mermaid detallados del flujo general de la aplicación y de cada nuevo mecanismo/función.
+
 ### Mejorado
+- **Rendimiento en bóvedas con >1000 pares (`ui/src/App.svelte`):** Carga incremental por bloques de 100 filas en la tabla *Pares* (`IntersectionObserver`), comprobación de selección $O(1)$ con `Set` y caché de expresiones regulares de resaltado **estrictamente en memoria RAM** (sin escritura en disco).
 - **Vista Pares (GUI):** Añadido filtro de visibilidad (**Todos / Protegidos / Ignorados**) y ordenación clicable por cabeceras (**Tipo**, **Original**, **Protegido**).
 
 ### Corregido
+- **Detector de rutas Windows (`src/detectors/secrets_and_paths.rs`):** Restringida `WINDOWS_PATH_REGEX` para excluir comillas tipográficas (`‘`, `’`, `“`, `”`, `«`, `»`), espacios en el segmento final y puntos finales de frase, evitando capturar texto narrativo tras rutas como `C:\Windows’ ...` o `c:\inetpub\wwwroot\extranet\web.config”. ...`.
 - **Unicidad de sustituciones en modo manual:** Bloqueada la asignación de una misma sustitución a dos valores originales distintos tanto en la GUI como en el backend (`update_mapping_pair`).
 - **Cabecera de tabla en Pares:** Corregido el solapamiento del `<thead>` sticky con la primera fila al redimensionar o hacer scroll (`z-10` y fondo opaco).
 - **Codificación i18n en GUI:** Corregida la doble codificación UTF-8 en `ui/src/locales/{de,en,es,fr,it,zh}.json`.

@@ -392,7 +392,11 @@
     "unlock_title": "Coffre chiffré détecté",
     "drop_save_plain_title": "Enregistrer aussi une copie en texte clair décodé sous un autre nom",
     "drop_save_plain_desc": "Développe les charges Base64, Hex ou URL et les délimiteurs SAP IDoc en texte clair sans obfuscation.",
-    "drop_plain_suffix_label": "Suffixe de la copie en clair :"
+    "drop_plain_suffix_label": "Suffixe de la copie en clair :",
+    "partial_match_title": "Mots complets avec correspondances partielles",
+    "partial_match_desc": "Des mots complets contenant une valeur protégée ont été détectés mais ignorés par respect des limites de mots. Sélectionnez ceux à protéger entièrement :",
+    "partial_match_skip": "Ignorer",
+    "partial_match_confirm": "Protéger la sélection"
   },
   "pairs": {
     "btn_add_pair": "Ajouter une paire",

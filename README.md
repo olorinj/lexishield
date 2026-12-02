@@ -97,6 +97,8 @@ flowchart LR
    * **Modo Markdown con protección automática:** Conmutador `[ Editor / Markdown ]` que dispara la protección automática y previsualiza el resultado estructurado.
    * **Auto-copiado conmutable:** Conmutador rápido (`📋` / `📄`) para copiar automáticamente el resultado de la transformación al portapapeles.
    * **Historial de sesión en memoria RAM:** Recuperación instantánea de estados anteriores con un solo clic sin persistencia en disco (Zero-Knowledge).
+   * **Aviso interactivo ante coincidencias parciales:** Si un valor protegido aparece dentro de una palabra más larga omitida por límites estrictos de palabra, la GUI pregunta al usuario si desea incluir y proteger la palabra completa.
+   * **Rendimiento en bóvedas grandes (>1000 pares):** La vista *Pares* carga resultados por bloques incrementales al hacer scroll y mantiene cachés de búsqueda y resaltado estrictamente en memoria RAM (sin archivos temporales en disco).
 
 2. **Pares de tokens (biyectividad 1:1 y privacidad):**
    * Visualización y administración directa del diccionario activo de correspondencias en la bóveda.

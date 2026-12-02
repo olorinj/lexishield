@@ -65,5 +65,11 @@
   },
   "status": {
     "duplicate_pseudonym_error": "해당 대체 값은 이미 다른 원본 값에 할당되어 있습니다. 각 보호 값은 고유해야 합니다."
+  },
+  "modals": {
+    "partial_match_title": "Full words containing partial matches",
+    "partial_match_desc": "Full words containing an already-protected value were found but skipped due to strict word boundaries. Select which ones to protect in full:",
+    "partial_match_skip": "Skip",
+    "partial_match_confirm": "Protect selected"
   }
 }

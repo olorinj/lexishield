@@ -392,7 +392,11 @@
     "unlock_title": "Verschlüsselter Tresor erkannt",
     "drop_save_plain_title": "Zusätzlich eine dekodierte Klartextkopie unter anderem Namen speichern",
     "drop_save_plain_desc": "Erweitert lesbare Base64-, Hex- oder URL-Nutzdaten sowie SAP-IDoc-Steuerzeichen ohne Maskierung in Klartext.",
-    "drop_plain_suffix_label": "Suffix der Klartextkopie:"
+    "drop_plain_suffix_label": "Suffix der Klartextkopie:",
+    "partial_match_title": "Vollständige Wörter mit Teilübereinstimmungen",
+    "partial_match_desc": "Es wurden vollständige Wörter gefunden, die einen geschützten Wert enthalten, aber wegen Wortgrenzen übersprungen wurden. Wählen Sie aus, welche vollständig geschützt werden sollen:",
+    "partial_match_skip": "Überspringen",
+    "partial_match_confirm": "Auswahl schützen"
   },
   "pairs": {
     "btn_add_pair": "Paar hinzufügen",

@@ -392,7 +392,11 @@
     "unlock_title": "Bóveda cifrada detectada",
     "drop_save_plain_title": "Guardar también copia en texto plano decodificado con otro nombre",
     "drop_save_plain_desc": "Expande cargas legibles Base64, Hex o URL y delimitadores SAP IDoc a texto plano sin ofuscar.",
-    "drop_plain_suffix_label": "Sufijo de la copia en plano:"
+    "drop_plain_suffix_label": "Sufijo de la copia en plano:",
+    "partial_match_title": "Palabras completas con coincidencias parciales",
+    "partial_match_desc": "Se han detectado palabras completas que contienen un valor ya protegido pero no se codificaron por respetar límites de palabra. Selecciona cuáles deseas proteger completas:",
+    "partial_match_skip": "Omitir",
+    "partial_match_confirm": "Proteger seleccionadas"
   },
   "pairs": {
     "btn_add_pair": "Añadir par",

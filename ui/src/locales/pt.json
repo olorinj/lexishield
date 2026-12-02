@@ -60,5 +60,11 @@
   },
   "status": {
     "duplicate_pseudonym_error": "Essa substituição já está atribuída a outro valor original. Cada valor protegido deve ser único."
+  },
+  "modals": {
+    "partial_match_title": "Palavras completas com correspondências parciais",
+    "partial_match_desc": "Foram detetadas palavras completas que contêm um valor protegido mas ignoradas pelos limites de palavra. Selecione quais pretende proteger por completo:",
+    "partial_match_skip": "Ignorar",
+    "partial_match_confirm": "Proteger selecionadas"
   }
 }
