@@ -1,0 +1,3 @@
+# Aider configuration for repository
+read:
+  - AGENTS.md
