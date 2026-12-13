@@ -8,6 +8,11 @@ flowchart TD
     B --> C["Cifrar / Descifrar payload JSON con ChaCha20-Poly1305"]
     C --> D["Persistencia atómica en .lexi (permisos 0600)"]
     D --> E["Zeroize de clave y buffers en memoria tras uso"]
+    F["change_vault_password(name, current, new)"] --> G{"¿Bóveda ya cifrada?"}
+    G -- "Sí" --> H["Validar current_password y descifrar mapeos"]
+    G -- "No" --> I["Cargar mapeos en texto plano"]
+    H --> J["Re-cifrar y guardar atómicamente con new_password"]
+    I --> J
 ```
 
 ---
@@ -47,3 +52,4 @@ flowchart TD
     E["config.rs"] --> E1["Cargar/migrar ~/.lexishield/config.toml (--reset-config)"]
     F["logger.rs"] --> F1["Trazas estructuradas a stderr sin PII"]
 ```
+

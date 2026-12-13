@@ -1,70 +1,90 @@
 {
-  "tabs": {
-    "studio": "Estúdio",
-    "scanner": "Scanner",
-    "pairs": "Pares & Regras",
-    "vaults": "Cofres",
-    "watch": "Sentinela",
-    "config": "Configurações",
-    "logs": "Registros"
+  "app": {
+    "window_title": "LexiShield — Motor de ofuscação semântica"
   },
-  "studio": {
-    "title": "Estúdio de Anonimização",
-    "input_placeholder": "Cole aqui seus logs ou dados sensíveis...",
-    "output_placeholder": "O resultado sanitizado aparecerá aqui...",
-    "btn_anonymize": "Anonimizar",
-    "btn_deanonymize": "Desanonimizar",
-    "btn_copy": "Copiar",
-    "btn_clear": "Limpar",
-    "stats_tokens": "Tokens protegidos",
-    "stats_entropy": "Entropia preservada",
-    "format_auto": "Deteção Automática",
-    "file_open": "Abrir Ficheiro",
-    "file_save": "Guardar Como"
+  "common": {
+    "cancel": "Cancelar",
+    "confirm": "Confirmar",
+    "error": "Ocorreu um erro",
+    "loading": "A carregar...",
+    "success": "Operação concluída com sucesso"
   },
   "config": {
-    "title": "Ajustes do Sistema",
-    "language": "Idioma da Interface",
-    "language_es": "Español",
-    "language_en": "English",
-    "language_fr": "Français",
+    "btn_reset": "Restaurar padrões",
+    "btn_save": "Guardar configurações",
+    "language": "Idioma da interface",
     "language_de": "Deutsch",
-    "language_pt": "Português",
+    "language_en": "English",
+    "language_es": "Español",
+    "language_fr": "Français",
     "language_it": "Italiano",
+    "language_pt": "Português",
     "language_zh": "简体中文",
-    "theme": "Tema Visual",
+    "theme": "Tema visual",
     "theme_dark": "Escuro",
     "theme_light": "Claro",
     "theme_system": "Sistema",
-    "btn_reset": "Restaurar Padrões",
-    "btn_save": "Guardar Configurações"
+    "title": "Ajustes do sistema"
   },
-  "vaults": {
-    "title": "Gestão de Cofres Cifrados",
-    "active_vault": "Cofre Ativo",
-    "btn_new": "Novo Cofre",
-    "btn_lock": "Bloquear",
-    "btn_unlock": "Desbloquear"
+  "dialogs": {
+    "filter_backups": "Cópias de segurança LexiShield",
+    "filter_learning": "Aprendizagem LexiShield (JSON)",
+    "filter_vault": "Cofre LexiShield"
   },
-  "common": {
-    "loading": "A carregar...",
-    "success": "Operação concluída com sucesso",
-    "error": "Ocorreu um erro",
-    "cancel": "Cancelar",
-    "confirm": "Confirmar"
+  "modals": {
+    "partial_match_confirm": "Proteger selecionadas",
+    "partial_match_desc": "Foram detetadas palavras completas que contêm um valor protegido mas ignoradas pelos limites de palavra. Selecione quais pretende proteger por completo:",
+    "partial_match_skip": "Ignorar",
+    "partial_match_title": "Palavras completas com correspondências parciais",
+    "vault_pwd_change_title": "Alterar palavra-passe do cofre",
+    "vault_pwd_confirm_label": "Confirmar nova palavra-passe:",
+    "vault_pwd_current_label": "Palavra-passe atual:",
+    "vault_pwd_current_required": "Introduza a palavra-passe atual.",
+    "vault_pwd_mismatch": "As novas palavras-passe não coincidem.",
+    "vault_pwd_new_label": "Nova palavra-passe:",
+    "vault_pwd_new_required": "A nova palavra-passe não pode estar vazia.",
+    "vault_pwd_set_title": "Definir palavra-passe do cofre"
   },
   "pairs": {
     "filter_all": "Todos",
-    "filter_protected": "Protegidos",
-    "filter_ignored": "Ignorados"
+    "filter_ignored": "Ignorados",
+    "filter_protected": "Protegidos"
   },
   "status": {
-    "duplicate_pseudonym_error": "Essa substituição já está atribuída a outro valor original. Cada valor protegido deve ser único."
+    "duplicate_pseudonym_error": "Essa substituição já está atribuída a outro valor original. Cada valor protegido deve ser único.",
+    "vault_pwd_update_error": "Erro ao atualizar a palavra-passe:",
+    "vault_pwd_updated_ok": "🔑 Palavra-passe atualizada com sucesso para o cofre"
   },
-  "modals": {
-    "partial_match_title": "Palavras completas com correspondências parciais",
-    "partial_match_desc": "Foram detetadas palavras completas que contêm um valor protegido mas ignoradas pelos limites de palavra. Selecione quais pretende proteger por completo:",
-    "partial_match_skip": "Ignorar",
-    "partial_match_confirm": "Proteger selecionadas"
+  "studio": {
+    "btn_anonymize": "Anonimizar",
+    "btn_clear": "Limpar",
+    "btn_copy": "Copiar",
+    "btn_deanonymize": "Desanonimizar",
+    "file_open": "Abrir ficheiro",
+    "file_save": "Guardar como",
+    "format_auto": "Deteção automática",
+    "input_placeholder": "Cole aqui seus logs ou dados sensíveis...",
+    "output_placeholder": "O resultado sanitizado aparecerá aqui...",
+    "stats_entropy": "Entropia preservada",
+    "stats_tokens": "Tokens protegidos",
+    "title": "Estúdio de anonimização"
+  },
+  "tabs": {
+    "config": "Configurações",
+    "logs": "Registros",
+    "pairs": "Pares e regras",
+    "scanner": "Scanner",
+    "studio": "Estúdio",
+    "vaults": "Cofres",
+    "watch": "Sentinela"
+  },
+  "vaults": {
+    "active_vault": "Cofre ativo",
+    "btn_lock": "Bloquear",
+    "btn_new": "Novo cofre",
+    "btn_unlock": "Desbloquear",
+    "change_password_tooltip": "Alterar palavra-passe deste cofre",
+    "set_password_tooltip": "Definir palavra-passe para cifrar este cofre",
+    "title": "Gestão de cofres cifrados"
   }
 }

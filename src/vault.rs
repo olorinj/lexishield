@@ -1,7 +1,7 @@
 //! Módulo de gestión y administración de archivos de bóvedas .lexi.
 
 use crate::config::get_user_config_dir;
-use crate::crypto::{is_encrypted_vault, save_mappings_auto};
+use crate::crypto::{is_encrypted_vault, load_mappings_auto, save_mappings_auto};
 use crate::models::{ObfuscationError, VaultFileInfo};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -250,4 +250,131 @@ pub fn has_vault_backup(name: &str) -> Result<bool, ObfuscationError> {
     let target_path = config_dir.join(&vault_name);
     let bak_path = PathBuf::from(format!("{}.bak", target_path.display()));
     Ok(bak_path.exists() && bak_path.is_file())
+}
+
+/// Establece o cambia la contraseña de una bóveda en la ruta indicada.
+///
+/// - Si la bóveda no está cifrada, `current_password` puede ser `None`.
+/// - Si la bóveda ya está cifrada, `current_password` debe ser válida para descifrarla.
+/// - `new_password` siempre debe ser no vacía.
+pub fn change_vault_password_at_path(
+    target_path: &Path,
+    current_password: Option<&str>,
+    new_password: &str,
+) -> Result<PathBuf, ObfuscationError> {
+    let clean_new = new_password.trim();
+    if clean_new.is_empty() {
+        return Err(ObfuscationError::CryptoError(
+            "La nueva contraseña no puede estar vacía.".to_string(),
+        ));
+    }
+
+    if !target_path.exists() || !target_path.is_file() {
+        return Err(ObfuscationError::ConfigError(format!(
+            "La bóveda '{}' no existe.",
+            target_path.display()
+        )));
+    }
+
+    let raw_bytes = fs::read(target_path).map_err(ObfuscationError::IoError)?;
+    let encrypted = is_encrypted_vault(&raw_bytes);
+    let mappings = if encrypted {
+        let curr = match current_password {
+            Some(p) if !p.trim().is_empty() => p.trim(),
+            _ => {
+                return Err(ObfuscationError::CryptoError(
+                    "Debes indicar la contraseña actual para cambiarla.".to_string(),
+                ));
+            }
+        };
+        load_mappings_auto(target_path, Some(curr))?
+    } else {
+        load_mappings_auto(target_path, None)?
+    };
+
+    save_mappings_auto(target_path, &mappings, Some(clean_new))?;
+    Ok(target_path.to_path_buf())
+}
+
+/// Establece o cambia la contraseña de una bóveda por nombre en `~/.lexishield/`.
+pub fn change_vault_password(
+    name: &str,
+    current_password: Option<&str>,
+    new_password: &str,
+) -> Result<PathBuf, ObfuscationError> {
+    let config_dir = get_user_config_dir()?;
+    let vault_name = normalize_vault_name(name);
+    let target_path = config_dir.join(&vault_name);
+    change_vault_password_at_path(&target_path, current_password, new_password)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::models::{DetectorType, Mapping};
+
+    fn unique_temp_vault(label: &str) -> PathBuf {
+        let pid = std::process::id();
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        std::env::temp_dir().join(format!("lexishield_test_{label}_{pid}_{nanos}.lexi"))
+    }
+
+    #[test]
+    fn test_set_password_on_unencrypted_vault() {
+        let vault_path = unique_temp_vault("plain");
+        let sample = vec![Mapping {
+            original: "alice@example.com".to_string(),
+            pseudonym: "user_01@domain.test".to_string(),
+            detector_type: DetectorType::Email,
+            omitted: false,
+        }];
+
+        save_mappings_auto(&vault_path, &sample, None).unwrap();
+        assert!(!is_encrypted_vault(&fs::read(&vault_path).unwrap()));
+
+        change_vault_password_at_path(&vault_path, None, "new_secret_123").unwrap();
+        assert!(is_encrypted_vault(&fs::read(&vault_path).unwrap()));
+
+        assert!(load_mappings_auto(&vault_path, None).is_err());
+        let loaded = load_mappings_auto(&vault_path, Some("new_secret_123")).unwrap();
+        assert_eq!(loaded.len(), 1);
+        assert_eq!(loaded[0].original, "alice@example.com");
+
+        let _ = fs::remove_file(&vault_path);
+        let _ = fs::remove_file(format!("{}.bak", vault_path.display()));
+    }
+
+    #[test]
+    fn test_change_password_on_encrypted_vault() {
+        let vault_path = unique_temp_vault("secret");
+        let sample = vec![Mapping {
+            original: "10.0.0.42".to_string(),
+            pseudonym: "198.51.100.1".to_string(),
+            detector_type: DetectorType::IPv4,
+            omitted: false,
+        }];
+
+        save_mappings_auto(&vault_path, &sample, Some("old_pass")).unwrap();
+        assert!(is_encrypted_vault(&fs::read(&vault_path).unwrap()));
+
+        // Wrong current password must fail
+        assert!(change_vault_password_at_path(&vault_path, Some("wrong"), "next_pass").is_err());
+        // Missing current password must fail
+        assert!(change_vault_password_at_path(&vault_path, None, "next_pass").is_err());
+        // Empty new password must fail
+        assert!(change_vault_password_at_path(&vault_path, Some("old_pass"), "   ").is_err());
+
+        // Valid change must succeed
+        change_vault_password_at_path(&vault_path, Some("old_pass"), "next_pass").unwrap();
+        assert!(load_mappings_auto(&vault_path, Some("old_pass")).is_err());
+        let loaded = load_mappings_auto(&vault_path, Some("next_pass")).unwrap();
+        assert_eq!(loaded.len(), 1);
+        assert_eq!(loaded[0].pseudonym, "198.51.100.1");
+
+        let _ = fs::remove_file(&vault_path);
+        let _ = fs::remove_file(format!("{}.bak", vault_path.display()));
+    }
 }

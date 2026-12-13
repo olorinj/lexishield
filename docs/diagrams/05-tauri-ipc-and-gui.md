@@ -8,7 +8,8 @@ flowchart TD
     B -- "obfuscate_content / deobfuscate_content" --> C["Engine::obfuscate_text / deobfuscate_text"]
     B -- "update_mapping_pair" --> D["Validar unicidad de seudónimo y actualizar bóveda"]
     B -- "scan_directory" --> E["Escaneo asíncrono + emitir eventos scan-progress"]
-    B -- "list_all_vaults / create_backup" --> F["VaultManager / Backup"]
+    B -- "list_all_vaults / change_vault_password_file / create_backup" --> F["VaultManager / Backup"]
+    B -- "set_window_title" --> G2["Sincronizar título de ventana con idioma activo"]
     B -- "save_plain_decoded_*" --> G["Exportar texto/archivo decodificado sin ofuscar"]
     H["System Tray & Window Events"] --> I["CloseRequested / Resized -> close_action / minimize_to_tray"]
 ```
@@ -49,3 +50,4 @@ flowchart TD
     A --> E["renderHighlightedTokens()"]
     E --> F["highlightCacheRam (Map + RegExp en RAM sin escritura en disco)"]
 ```
+

@@ -1,75 +1,95 @@
 {
-  "tabs": {
-    "studio": "Studio",
-    "scanner": "Scanner",
-    "pairs": "Paren & Regels",
-    "vaults": "Kluizen",
-    "watch": "Schildwacht",
-    "config": "Instellingen",
-    "logs": "Logboeken"
+  "app": {
+    "window_title": "LexiShield — Semantische obfuscatie-engine"
   },
-  "studio": {
-    "title": "Anonimiseringsstudio",
-    "input_placeholder": "Plak hier uw logs of gevoelige gegevens...",
-    "output_placeholder": "Het opgeschoonde resultaat verschijnt hier...",
-    "btn_anonymize": "Anonimiseren",
-    "btn_deanonymize": "De-anonimiseren",
-    "btn_copy": "Kopiëren",
-    "btn_clear": "Wissen",
-    "stats_tokens": "Beveiligde tokens",
-    "stats_entropy": "Behouden entropie",
-    "format_auto": "Automatische detectie",
-    "file_open": "Bestand openen",
-    "file_save": "Opslaan als"
+  "common": {
+    "cancel": "Annuleren",
+    "confirm": "Bevestigen",
+    "error": "Er is een fout opgetreden",
+    "loading": "Laden...",
+    "success": "Bewerking succesvol voltooid"
   },
   "config": {
-    "title": "Systeeminstellingen",
+    "btn_reset": "Standaardwaarden herstellen",
+    "btn_save": "Instellingen opslaan",
     "language": "Interfacetaal",
-    "language_es": "Español",
-    "language_en": "English",
-    "language_fr": "Français",
     "language_de": "Deutsch",
-    "language_pt": "Português",
+    "language_en": "English",
+    "language_es": "Español",
+    "language_fr": "Français",
     "language_it": "Italiano",
-    "language_zh": "简体中文",
     "language_ja": "日本語",
-    "language_ru": "Русский",
-    "language_pl": "Polski",
-    "language_nl": "Nederlands",
     "language_ko": "한국어",
+    "language_nl": "Nederlands",
+    "language_pl": "Polski",
+    "language_pt": "Português",
+    "language_ru": "Русский",
+    "language_zh": "简体中文",
     "theme": "Visueel thema",
     "theme_dark": "Donker",
     "theme_light": "Licht",
     "theme_system": "Systeem",
-    "btn_reset": "Standaardwaarden herstellen",
-    "btn_save": "Instellingen opslaan"
+    "title": "Systeeminstellingen"
   },
-  "vaults": {
-    "title": "Beheer van versleutelde kluizen",
-    "active_vault": "Actieve kluis",
-    "btn_new": "Nieuwe kluis",
-    "btn_lock": "Vergrendelen",
-    "btn_unlock": "Ontgrendelen"
+  "dialogs": {
+    "filter_backups": "LexiShield-back-ups",
+    "filter_learning": "LexiShield-leerpatronen (JSON)",
+    "filter_vault": "LexiShield-kluis"
   },
-  "common": {
-    "loading": "Laden...",
-    "success": "Bewerking succesvol voltooid",
-    "error": "Er is een fout opgetreden",
-    "cancel": "Annuleren",
-    "confirm": "Bevestigen"
+  "modals": {
+    "partial_match_confirm": "Protect selected",
+    "partial_match_desc": "Full words containing an already-protected value were found but skipped due to strict word boundaries. Select which ones to protect in full:",
+    "partial_match_skip": "Skip",
+    "partial_match_title": "Full words containing partial matches",
+    "vault_pwd_change_title": "Kluiswachtwoord wijzigen",
+    "vault_pwd_confirm_label": "Nieuw wachtwoord bevestigen:",
+    "vault_pwd_current_label": "Huidig wachtwoord:",
+    "vault_pwd_current_required": "Voer het huidige wachtwoord in.",
+    "vault_pwd_mismatch": "De nieuwe wachtwoorden komen niet overeen.",
+    "vault_pwd_new_label": "Nieuw wachtwoord:",
+    "vault_pwd_new_required": "Het nieuwe wachtwoord mag niet leeg zijn.",
+    "vault_pwd_set_title": "Kluiswachtwoord instellen"
   },
   "pairs": {
     "filter_all": "Alle",
-    "filter_protected": "Beschermd",
-    "filter_ignored": "Genegeerd"
+    "filter_ignored": "Genegeerd",
+    "filter_protected": "Beschermd"
   },
   "status": {
-    "duplicate_pseudonym_error": "Deze vervanging is al toegewezen aan een andere oorspronkelijke waarde. Elke beschermde waarde moet uniek zijn."
+    "duplicate_pseudonym_error": "Deze vervanging is al toegewezen aan een andere oorspronkelijke waarde. Elke beschermde waarde moet uniek zijn.",
+    "vault_pwd_update_error": "Fout bij bijwerken van wachtwoord:",
+    "vault_pwd_updated_ok": "🔑 Wachtwoord succesvol bijgewerkt voor kluis"
   },
-  "modals": {
-    "partial_match_title": "Full words containing partial matches",
-    "partial_match_desc": "Full words containing an already-protected value were found but skipped due to strict word boundaries. Select which ones to protect in full:",
-    "partial_match_skip": "Skip",
-    "partial_match_confirm": "Protect selected"
+  "studio": {
+    "btn_anonymize": "Anonimiseren",
+    "btn_clear": "Wissen",
+    "btn_copy": "Kopiëren",
+    "btn_deanonymize": "De-anonimiseren",
+    "file_open": "Bestand openen",
+    "file_save": "Opslaan als",
+    "format_auto": "Automatische detectie",
+    "input_placeholder": "Plak hier uw logs of gevoelige gegevens...",
+    "output_placeholder": "Het opgeschoonde resultaat verschijnt hier...",
+    "stats_entropy": "Behouden entropie",
+    "stats_tokens": "Beveiligde tokens",
+    "title": "Anonimiseringsstudio"
+  },
+  "tabs": {
+    "config": "Instellingen",
+    "logs": "Logboeken",
+    "pairs": "Paren & regels",
+    "scanner": "Scanner",
+    "studio": "Studio",
+    "vaults": "Kluizen",
+    "watch": "Schildwacht"
+  },
+  "vaults": {
+    "active_vault": "Actieve kluis",
+    "btn_lock": "Vergrendelen",
+    "btn_new": "Nieuwe kluis",
+    "btn_unlock": "Ontgrendelen",
+    "change_password_tooltip": "Wachtwoord van deze kluis wijzigen",
+    "set_password_tooltip": "Wachtwoord instellen om deze kluis te versleutelen",
+    "title": "Beheer van versleutelde kluizen"
   }
 }

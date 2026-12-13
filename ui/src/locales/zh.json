@@ -1,4 +1,7 @@
 {
+  "app": {
+    "window_title": "LexiShield — 语义混淆引擎"
+  },
   "audit": {
     "all_label": "全部",
     "clear_results_btn": "清空结果",
@@ -160,15 +163,25 @@
     "address": "邮政地址",
     "credit_card": "银行卡号",
     "dni": "身份证件号 (DNI/NIE)",
+    "dni_nie": "西班牙 DNI / NIE",
     "domain": "域名 / 主机",
+    "domain_fqdn": "域名 / FQDN",
     "email": "电子邮件",
     "generic": "通用标记",
+    "generic_token": "通用令牌",
     "guid": "GUID / UUID",
+    "guid_uuid": "GUID / UUID",
+    "ip": "IP 地址",
     "ipv4": "IPv4 地址",
     "ipv6": "IPv6 地址",
     "person_name": "姓名",
     "telephone": "电话号码",
     "username": "用户名 / 账户"
+  },
+  "dialogs": {
+    "filter_backups": "LexiShield 备份",
+    "filter_learning": "LexiShield 学习数据 (JSON)",
+    "filter_vault": "LexiShield 保管库"
   },
   "footer": {
     "active_vault_tooltip": "当前生效的保护保管库",
@@ -315,12 +328,15 @@
     "drop_markdown_desc": "使用 Pandoc 自动将处理后的 Office 文档转换为 Markdown 格式。",
     "drop_markdown_title": "另存为 Markdown (.md)",
     "drop_overwrite_warn": "将在当前位置直接修改并覆盖原始文件。",
+    "drop_plain_suffix_label": "明文副本后缀：",
     "drop_preview_label": "输出预览：",
     "drop_protect": "保护",
     "drop_protect_filename_desc": "为输出文件生成安全的受保护文件名，同时保留原始文件扩展名。",
     "drop_protect_filename_title": "同时脱敏保护文件名",
     "drop_remember_suffix": "在系统设置中将此后缀记住为默认值",
     "drop_restore": "还原",
+    "drop_save_plain_desc": "将可读的 Base64、Hex 或 URL 负载及 SAP IDoc 控制分隔符展开为纯文本而不进行混淆。",
+    "drop_save_plain_title": "同时以其他名称保存解码后的纯文本副本",
     "drop_suffix_label": "文件后缀：",
     "enc_pwd_required_label": "加密密码（必填）：",
     "history_badge_cleared": "清空前快照",
@@ -378,6 +394,10 @@
     "logs_search_placeholder": "搜索日志内容...",
     "logs_subtitle": "保护引擎与 Tauri 通信的底层运行遥测日志。",
     "logs_title": "实时调试运行日志",
+    "partial_match_confirm": "Protect selected",
+    "partial_match_desc": "Full words containing an already-protected value were found but skipped due to strict word boundaries. Select which ones to protect in full:",
+    "partial_match_skip": "Skip",
+    "partial_match_title": "Full words containing partial matches",
     "path_label": "路径：",
     "preview_dir_copies": "文件夹内生成副本",
     "preview_dir_in_place": "原位覆盖目录",
@@ -390,13 +410,14 @@
     "unlock_pwd_placeholder": "请输入密码...",
     "unlock_subtitle": "需要输入密码以解密保管库映射记录。",
     "unlock_title": "检测到加密保管库",
-    "drop_save_plain_title": "同时以其他名称保存解码后的纯文本副本",
-    "drop_save_plain_desc": "将可读的 Base64、Hex 或 URL 负载及 SAP IDoc 控制分隔符展开为纯文本而不进行混淆。",
-    "drop_plain_suffix_label": "明文副本后缀：",
-    "partial_match_title": "Full words containing partial matches",
-    "partial_match_desc": "Full words containing an already-protected value were found but skipped due to strict word boundaries. Select which ones to protect in full:",
-    "partial_match_skip": "Skip",
-    "partial_match_confirm": "Protect selected"
+    "vault_pwd_change_title": "更改保管库密码",
+    "vault_pwd_confirm_label": "确认新密码：",
+    "vault_pwd_current_label": "当前密码：",
+    "vault_pwd_current_required": "请输入当前密码。",
+    "vault_pwd_mismatch": "两次输入的新密码不一致。",
+    "vault_pwd_new_label": "新密码：",
+    "vault_pwd_new_required": "新密码不能为空。",
+    "vault_pwd_set_title": "设置保管库密码"
   },
   "pairs": {
     "btn_add_pair": "添加映射对",
@@ -422,6 +443,8 @@
     "deselect_all_tooltip": "取消选择所有已勾选的映射对",
     "edit_tooltip": "编辑受保护值",
     "filter_all": "全部",
+    "filter_ignored": "已忽略",
+    "filter_protected": "已保护",
     "learning_btn": "结构学习",
     "learning_tooltip": "审查已学习的结构模式（零隐私数据）并向 GitHub 提交建议",
     "no_pairs": "此保管库中暂无映射记录",
@@ -433,9 +456,7 @@
     "subtitle": "在当前活跃保管库中管理、编辑或新增机密标记及其替代值映射。",
     "tip_desc": "每组映射对将一个机密标记（姓名、证件号、银行账号、邮箱或密钥）与其生成的受保护值关联。您可以手动添加或编辑现有条目，所有修改均会立即加密同步至保管库文件。",
     "tip_title": "标记映射对管理",
-    "title": "标记映射对",
-    "filter_protected": "已保护",
-    "filter_ignored": "已忽略"
+    "title": "标记映射对"
   },
   "status": {
     "all_marked_omit": "🚫 所有实体已标记为忽略（不进行保护）。",
@@ -485,6 +506,7 @@
     "domains_save_error": "❌ 保存域名列表失败：",
     "domains_saved": "✅ 排除的 URL 与域名列表已保存",
     "dropped_item_error": "处理拖放项目失败：",
+    "duplicate_pseudonym_error": "该替换值已分配给另一个原始值。每个受保护的值必须唯一。",
     "enter_audit_text_prompt": "请在面板中输入或粘贴要审计的文本。",
     "enter_clear_text_prompt": "请在「明文内容」面板中输入要保护的文本。",
     "enter_prot_text_prompt": "请在「受保护文本」面板中输入要还原的文本。",
@@ -511,6 +533,7 @@
     "label_inspected_file": "受检文件",
     "label_omitted_fp": "已忽略误报项",
     "label_saved_file": "保存文件",
+    "label_saved_plain_file": "解码明文副本",
     "label_source_file": "源文件",
     "label_time": "耗时",
     "learning_clear_confirm": "确定清空本地学习的所有结构模式吗？",
@@ -535,6 +558,7 @@
     "pairs_batch_deleted_ok": "✅ 所选映射对已成功删除。",
     "panels_cleared": "双侧面板已清空（快照已保存至会话历史）。",
     "pattern_learned_ok": "🧠 已学习零隐私结构模式",
+    "plain_exported_ok": "已保存解码后的纯文本",
     "protect_error": "保护数据失败：",
     "ready": "准备就绪。请粘贴文本或选择要处理的文件。",
     "resource_warning_confirm": "⚠️ 系统资源安全警告：",
@@ -567,6 +591,8 @@
     "vault_not_exist": "ℹ️ 保管库尚不存在。请设置密码以进行初始化：",
     "vault_open_error": "打开保管库失败：",
     "vault_pwd_mandatory_alert": "⚠️ 必须设置密码才能初始化并保护保管库。",
+    "vault_pwd_update_error": "更新密码时出错：",
+    "vault_pwd_updated_ok": "🔑 已成功更新保管库密码：",
     "vault_rename_error": "重命名失败：",
     "vault_renamed_ok": "✅ 保管库已重命名：",
     "vault_restore_bak_confirm": "⚠️ 确定从最近的自动备份 (.bak) 还原此保管库吗？将恢复至修改前的状态。",
@@ -577,10 +603,7 @@
     "view_reencode": "📦 编码视图处于活动状态：点击保护后将脱敏内部字段并重新编码。",
     "watch_started_protect": "👀 剪贴板实时监控已激活（保护模式）。",
     "watch_started_restore": "👀 剪贴板实时监控已激活（还原模式）。",
-    "watch_stopped": "⏸️ 剪贴板实时监控已停止。",
-    "plain_exported_ok": "已保存解码后的纯文本",
-    "label_saved_plain_file": "解码明文副本",
-    "duplicate_pseudonym_error": "该替换值已分配给另一个原始值。每个受保护的值必须唯一。"
+    "watch_stopped": "⏸️ 剪贴板实时监控已停止。"
   },
   "studio": {
     "autocopy_btn": "自动复制",
@@ -634,6 +657,8 @@
     "privacy_tooltip_active": "防窥保护运行中：原始敏感值已应用模糊遮蔽",
     "privacy_tooltip_inactive": "开启防窥保护模式 (屏幕共享时自动虚化敏感数据)",
     "quick_samples": "快速示例",
+    "save_plain_decoded_btn": "保存为明文",
+    "save_plain_decoded_tooltip": "将可读编码负载（Base64、Hex、URL）和 SAP IDoc 分隔符解码为纯文本并另存为其他名称",
     "see_details": "查看详情",
     "stats_entropy": "保留信息熵",
     "stats_tokens": "已受保护标记",
@@ -646,9 +671,7 @@
     "view_markdown_tooltip": "Markdown 模式 (自动保护并展示格式化渲染预览)",
     "view_return": "返回转换面板",
     "view_return_tooltip": "返回数据转换工作台",
-    "view_tokens": "查看标记",
-    "save_plain_decoded_btn": "保存为明文",
-    "save_plain_decoded_tooltip": "将可读编码负载（Base64、Hex、URL）和 SAP IDoc 分隔符解码为纯文本并另存为其他名称"
+    "view_tokens": "查看标记"
   },
   "tabs": {
     "config": "系统设置",
@@ -677,6 +700,7 @@
     "btn_restore": "还原备份",
     "btn_restore_tooltip": "从 LexiShield 备份归档 (.tar.bz2 / .lexibak) 恢复数据",
     "btn_unlock": "解锁",
+    "change_password_tooltip": "更改此保管库的密码",
     "col_actions": "操作",
     "col_filename": "文件名",
     "col_path": "绝对路径",
@@ -689,6 +713,7 @@
     "rename_tooltip": "重命名",
     "restore_bak_tooltip": "从最近的自动备份 (.bak) 还原",
     "security_note": "ChaCha20-Poly1305 高强加密与 Argon2id 密钥派生",
+    "set_password_tooltip": "为此保管库设置加密密码",
     "status_encrypted": "已加密",
     "status_plain": "明文",
     "subtitle": "管理配置文件 (~/.lexishield) 中的所有保管库，并执行高压缩率安全备份。",

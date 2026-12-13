@@ -16,6 +16,15 @@
     return $t ? $t(key) : key;
   }
 
+  // Sincronizar título de ventana con el idioma activo (modo oración)
+  $: if ($t && $locale) {
+    const winTitle = $t("app.window_title");
+    if (winTitle && winTitle !== "app.window_title") {
+      if (typeof document !== "undefined") document.title = winTitle;
+      invokeTauri("set_window_title", { title: winTitle }).catch(() => {});
+    }
+  }
+
   function getPathBaseName(p) {
     if (!p) return "";
     return p.split(/[/\\]/).filter(Boolean).pop() || p;
@@ -103,7 +112,8 @@
   })();
 
   // Acción Svelte para autofoco confiable con reintentos para WebViews
-  function autofocus(node) {
+  function autofocus(node, enabled = true) {
+    if (!enabled) return;
     const focusAndSelect = () => {
       try {
         if (document.activeElement !== node) {
@@ -365,6 +375,13 @@
   let showRenameVaultModal = false;
   let renameOldVaultName = "";
   let renameNewVaultName = "";
+  let showVaultPasswordModal = false;
+  let vaultPasswordTarget = null;
+  let vaultCurrentPassword = "";
+  let vaultNewPassword = "";
+  let vaultConfirmPassword = "";
+  let vaultPasswordError = "";
+  let changingVaultPassword = false;
   let showBackupModal = false;
   let backupPassword = "";
   let backupStatus = "";
@@ -1306,7 +1323,7 @@
   async function openVaultFile() {
     try {
       const selected = await open({
-        filters: [{ name: "LexiShield Vault", extensions: ["lexi", "json"] }],
+        filters: [{ name: tr("dialogs.filter_vault"), extensions: ["lexi", "json"] }],
         multiple: false
       });
       if (selected) {
@@ -2878,7 +2895,7 @@
     try {
       const dest = await save({
         defaultPath: "lexishield_detector_learning.json",
-        filters: [{ name: "LexiShield Learning (JSON)", extensions: ["json"] }]
+        filters: [{ name: tr("dialogs.filter_learning"), extensions: ["json"] }]
       });
       if (!dest) return;
       const outPath = await invokeTauri("export_detector_learning", {
@@ -3249,6 +3266,59 @@
     showRenameVaultModal = true;
   }
 
+  function openVaultPasswordModal(vault) {
+    vaultPasswordTarget = vault;
+    vaultCurrentPassword = "";
+    vaultNewPassword = "";
+    vaultConfirmPassword = "";
+    vaultPasswordError = "";
+    showVaultPasswordModal = true;
+  }
+
+  async function handleVaultPasswordSubmit() {
+    if (!vaultPasswordTarget) return;
+    vaultPasswordError = "";
+    const curr = vaultCurrentPassword.trim();
+    const next = vaultNewPassword.trim();
+    const confirmNext = vaultConfirmPassword.trim();
+
+    if (vaultPasswordTarget.is_encrypted && !curr) {
+      vaultPasswordError = tr("modals.vault_pwd_current_required");
+      return;
+    }
+    if (!next) {
+      vaultPasswordError = tr("modals.vault_pwd_new_required");
+      return;
+    }
+    if (next !== confirmNext) {
+      vaultPasswordError = tr("modals.vault_pwd_mismatch");
+      return;
+    }
+
+    changingVaultPassword = true;
+    try {
+      const updatedPath = await invokeTauri("change_vault_password_file", {
+        name: vaultPasswordTarget.name,
+        currentPassword: vaultPasswordTarget.is_encrypted ? curr : null,
+        newPassword: next
+      });
+      if (vaultPasswordTarget.path === vaultPath || updatedPath === vaultPath) {
+        password = next;
+        isVaultEncrypted = true;
+      }
+      showVaultPasswordModal = false;
+      vaultCurrentPassword = "";
+      vaultNewPassword = "";
+      vaultConfirmPassword = "";
+      statusMessage = `${tr("status.vault_pwd_updated_ok")} '${vaultPasswordTarget.name}'`;
+      await refreshVaultsList();
+    } catch (e) {
+      vaultPasswordError = `${tr("status.vault_pwd_update_error")} ${e}`;
+    } finally {
+      changingVaultPassword = false;
+    }
+  }
+
   async function handleRenameVaultSubmit() {
     if (!renameNewVaultName.trim() || renameNewVaultName === renameOldVaultName) {
       showRenameVaultModal = false;
@@ -3282,7 +3352,7 @@
     try {
       const dest = await save({
         defaultPath: vault.name,
-        filters: [{ name: "LexiShield Vault", extensions: ["lexi"] }]
+        filters: [{ name: tr("dialogs.filter_vault"), extensions: ["lexi"] }]
       });
       if (!dest) return;
       await invokeTauri("export_vault_file", { name: vault.name, destPath: dest });
@@ -3295,7 +3365,7 @@
   async function handleImportVault() {
     try {
       const src = await open({
-        filters: [{ name: "LexiShield Vault", extensions: ["lexi", "json"] }],
+        filters: [{ name: tr("dialogs.filter_vault"), extensions: ["lexi", "json"] }],
         multiple: false
       });
       if (!src) return;
@@ -3344,7 +3414,7 @@
   async function handleRestoreBackup() {
     try {
       const src = await open({
-        filters: [{ name: "LexiShield Backups", extensions: ["tar.bz2", "bz2", "lexibak", "tar"] }],
+        filters: [{ name: tr("dialogs.filter_backups"), extensions: ["tar.bz2", "bz2", "lexibak", "tar"] }],
         multiple: false
       });
       if (!src) return;
@@ -4817,6 +4887,13 @@
                         </button>
                       {/if}
                       <button
+                        on:click={() => openVaultPasswordModal(vault)}
+                        class="p-1 text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300"
+                        title={vault.is_encrypted ? ($t ? $t('vaults.change_password_tooltip') : '') : ($t ? $t('vaults.set_password_tooltip') : '')}
+                      >
+                        🔑
+                      </button>
+                      <button
                         on:click={() => openRenameVault(vault)}
                         class="p-1 text-slate-500 hover:text-slate-800 dark:hover:text-white"
                         title={$t ? $t('vaults.rename_tooltip') : ''}
@@ -6041,6 +6118,92 @@
             <button
               type="submit"
               class="px-5 py-2 bg-primary-600 hover:bg-primary-500 text-slate-950 font-bold rounded-xl shadow-md shadow-primary-500/20"
+            >
+              {$t ? $t('common.save') : ''}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  {/if}
+
+  <!-- MODAL PONER / CAMBIAR CONTRASEÑA DE BÓVEDA -->
+  {#if showVaultPasswordModal && vaultPasswordTarget}
+    <div class="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
+      <div in:slide={{ duration: 200 }} class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4">
+        <h3 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+          <span>🔑</span>
+          {vaultPasswordTarget.is_encrypted
+            ? ($t ? $t('modals.vault_pwd_change_title') : '')
+            : ($t ? $t('modals.vault_pwd_set_title') : '')}
+        </h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 font-mono truncate" title={vaultPasswordTarget.name}>
+          {vaultPasswordTarget.name}
+        </p>
+
+        <form on:submit|preventDefault={handleVaultPasswordSubmit} class="space-y-3 text-xs">
+          {#if vaultPasswordTarget.is_encrypted}
+            <div>
+              <label for="vault-current-pwd-input" class="block font-medium text-slate-600 dark:text-slate-400 mb-1">
+                {$t ? $t('modals.vault_pwd_current_label') : ''}
+              </label>
+              <input
+                id="vault-current-pwd-input"
+                use:autofocus
+                type="password"
+                bind:value={vaultCurrentPassword}
+                autocomplete="current-password"
+                class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:ring-1 focus:ring-primary-500"
+              />
+            </div>
+          {/if}
+
+          <div>
+            <label for="vault-new-pwd-input" class="block font-medium text-slate-600 dark:text-slate-400 mb-1">
+              {$t ? $t('modals.vault_pwd_new_label') : ''}
+            </label>
+            <input
+              id="vault-new-pwd-input"
+              use:autofocus={!vaultPasswordTarget.is_encrypted}
+              type="password"
+              bind:value={vaultNewPassword}
+              autocomplete="new-password"
+              class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:ring-1 focus:ring-primary-500"
+            />
+          </div>
+
+          <div>
+            <label for="vault-confirm-pwd-input" class="block font-medium text-slate-600 dark:text-slate-400 mb-1">
+              {$t ? $t('modals.vault_pwd_confirm_label') : ''}
+            </label>
+            <input
+              id="vault-confirm-pwd-input"
+              type="password"
+              bind:value={vaultConfirmPassword}
+              autocomplete="new-password"
+              class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:ring-1 focus:ring-primary-500"
+            />
+          </div>
+
+          {#if vaultPasswordError}
+            <div class="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-medium">
+              {vaultPasswordError}
+            </div>
+          {/if}
+
+          <div class="flex items-center justify-end gap-2 pt-3">
+            <button
+              type="button"
+              disabled={changingVaultPassword}
+              on:click={() => (showVaultPasswordModal = false)}
+              class="px-4 py-2 bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 font-semibold rounded-xl border border-slate-300 dark:border-white/10"
+            >
+              {$t ? $t('common.cancel') : ''}
+            </button>
+            <button
+              type="submit"
+              disabled={changingVaultPassword}
+              class="px-5 py-2 bg-primary-600 hover:bg-primary-500 text-slate-950 font-bold rounded-xl shadow-md shadow-primary-500/20 disabled:opacity-50"
             >
               {$t ? $t('common.save') : ''}
             </button>

@@ -8,10 +8,12 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 ## [No publicado]
 
 ### Añadido
+- **Poner y cambiar contraseña de bóvedas (`src/vault.rs`, `src-tauri/src/main.rs`, `ui/src/App.svelte`):** Añadida `change_vault_password` / `change_vault_password_file` y el botón 🔑 en cada tarjeta de la pestaña *Bóvedas* para cifrar bóvedas sin contraseña o cambiar la contraseña de bóvedas ya cifradas (exigiendo siempre nueva contraseña no vacía y sincronizando la bóveda activa en memoria).
 - **Detección interactiva de coincidencias parciales (`ui/src/App.svelte`):** Tras proteger un texto, si algún token activo aparece como subcadena dentro de una palabra completa no codificada por `strict_word_boundaries`, se muestra un diálogo de confirmación para incluir y proteger las palabras completas seleccionadas.
 - **Documentación y diagramas Mermaid (`docs/architecture.md`, `docs/diagrams/*.md`, `README.md`):** Añadido el grafo general end-to-end y la colección completa de diagramas Mermaid por módulo y función (CLI, Motor, Detectores, Adaptadores, Bóveda/Seguridad, Tauri IPC y GUI).
 
 ### Mejorado
+- **Internacionalización en modo oración y eliminación de textos hardcodeados (`ui/src/locales/*.json`, `src-tauri/tauri.conf.json`, `src-tauri/src/main.rs`, `ui/src/App.svelte`):** Título de ventana sincronizado dinámicamente según el idioma activo (`set_window_title` + `app.window_title`) en modo oración, filtros de diálogos de archivo localizados (`dialogs.*`), normalización a modo oración en todos los idiomas y completado de las 5 claves faltantes en `detectors.*`.
 - **Rendimiento en bóvedas con >1000 pares (`ui/src/App.svelte`):** Carga incremental por bloques de 100 filas en la tabla *Pares* (`IntersectionObserver`), comprobación de selección $O(1)$ con `Set` y caché de expresiones regulares de resaltado **estrictamente en memoria RAM** (sin escritura en disco).
 - **Vista Pares (GUI):** Añadido filtro de visibilidad (**Todos / Protegidos / Ignorados**) y ordenación clicable por cabeceras (**Tipo**, **Original**, **Protegido**).
 

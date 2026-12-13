@@ -1110,6 +1110,33 @@ fn has_vault_backup_file(name: String) -> Result<bool, String> {
     lexishield::vault::has_vault_backup(&name).map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+fn set_window_title(app: tauri::AppHandle, title: String) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window("main") {
+        window.set_title(&title).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn change_vault_password_file(
+    name: String,
+    current_password: Option<String>,
+    new_password: String,
+) -> Result<String, String> {
+    let path = lexishield::vault::change_vault_password(
+        &name,
+        current_password.as_deref(),
+        &new_password,
+    )
+    .map_err(|e| e.to_string())?;
+    log::info!(
+        "Bóvedas: Contraseña actualizada correctamente para '{}'",
+        name
+    );
+    Ok(path.to_string_lossy().to_string())
+}
+
 // -----------------------------------------------------------------------------
 // Comandos de Copias de Seguridad Bzip2
 // -----------------------------------------------------------------------------
@@ -1440,7 +1467,7 @@ fn main() {
             if let Ok(tray_icon) = tauri::image::Image::from_bytes(include_bytes!("../icons/32x32.png")) {
                 let _tray = tauri::tray::TrayIconBuilder::new()
                     .icon(tray_icon)
-                    .tooltip("LexiShield - Motor de Ofuscación Semántica")
+                    .tooltip("LexiShield")
                     .menu(&tray_menu)
                     .show_menu_on_left_click(false)
                     .on_menu_event(|app, event| match event.id.as_ref() {
@@ -1537,6 +1564,8 @@ fn main() {
             import_vault_file,
             restore_vault_backup_file,
             has_vault_backup_file,
+            change_vault_password_file,
+            set_window_title,
             create_backup_file,
             restore_backup_file,
             update_mapping_pair,

@@ -1,4 +1,7 @@
 {
+  "app": {
+    "window_title": "LexiShield — Semantische Verschleierungs-Engine"
+  },
   "audit": {
     "all_label": "alle",
     "clear_results_btn": "Ergebnisse löschen",
@@ -160,15 +163,25 @@
     "address": "Postanschrift",
     "credit_card": "Zahlungskarte",
     "dni": "Ausweisnummer (DNI/NIE)",
+    "dni_nie": "Spanische DNI / NIE",
     "domain": "Domäne / Host",
+    "domain_fqdn": "Domäne / FQDN",
     "email": "E-Mail-Adresse",
     "generic": "Generisches Token",
+    "generic_token": "Generisches Token",
     "guid": "GUID / UUID",
+    "guid_uuid": "GUID / UUID",
+    "ip": "IP-Adresse",
     "ipv4": "IPv4-Adresse",
     "ipv6": "IPv6-Adresse",
     "person_name": "Vor- / Nachname",
     "telephone": "Telefonnummer",
     "username": "Benutzer / Konto"
+  },
+  "dialogs": {
+    "filter_backups": "LexiShield-Sicherungen",
+    "filter_learning": "LexiShield-Lernmuster (JSON)",
+    "filter_vault": "LexiShield-Tresor"
   },
   "footer": {
     "active_vault_tooltip": "Aktiver Schutztresor",
@@ -315,12 +328,15 @@
     "drop_markdown_desc": "Konvertiert verarbeitete Office-Dokumente mithilfe von Pandoc automatisch in das Markdown-Format.",
     "drop_markdown_title": "Als Markdown (.md) speichern",
     "drop_overwrite_warn": "Die Originaldatei wird direkt an ihrem aktuellen Speicherort geändert.",
+    "drop_plain_suffix_label": "Suffix der Klartextkopie:",
     "drop_preview_label": "Vorschau:",
     "drop_protect": "Schützen",
     "drop_protect_filename_desc": "Generiert einen geschützten Namen für die Ausgabedatei unter Beibehaltung der ursprünglichen Dateiendung.",
     "drop_protect_filename_title": "Dateinamen ebenfalls schützen",
     "drop_remember_suffix": "Dieses Suffix als Standard in meinen Einstellungen merken",
     "drop_restore": "Wiederherstellen",
+    "drop_save_plain_desc": "Erweitert lesbare Base64-, Hex- oder URL-Nutzdaten sowie SAP-IDoc-Steuerzeichen ohne Maskierung in Klartext.",
+    "drop_save_plain_title": "Zusätzlich eine dekodierte Klartextkopie unter anderem Namen speichern",
     "drop_suffix_label": "Dateisuffix:",
     "enc_pwd_required_label": "Verschlüsselungspasswort (erforderlich):",
     "history_badge_cleared": "Zustand vor dem Löschen",
@@ -378,6 +394,10 @@
     "logs_search_placeholder": "In Protokollen suchen...",
     "logs_subtitle": "Detaillierte Telemetrie der Schutz-Engine und Tauri-Aufrufe.",
     "logs_title": "Echtzeit-Debug-Protokolle",
+    "partial_match_confirm": "Auswahl schützen",
+    "partial_match_desc": "Es wurden vollständige Wörter gefunden, die einen geschützten Wert enthalten, aber wegen Wortgrenzen übersprungen wurden. Wählen Sie aus, welche vollständig geschützt werden sollen:",
+    "partial_match_skip": "Überspringen",
+    "partial_match_title": "Vollständige Wörter mit Teilübereinstimmungen",
     "path_label": "Pfad:",
     "preview_dir_copies": "Kopien im Ordner",
     "preview_dir_in_place": "Originalordner vor Ort",
@@ -390,13 +410,14 @@
     "unlock_pwd_placeholder": "Passwort eingeben...",
     "unlock_subtitle": "Zum Entschlüsseln der Zuordnungen ist ein Passwort erforderlich.",
     "unlock_title": "Verschlüsselter Tresor erkannt",
-    "drop_save_plain_title": "Zusätzlich eine dekodierte Klartextkopie unter anderem Namen speichern",
-    "drop_save_plain_desc": "Erweitert lesbare Base64-, Hex- oder URL-Nutzdaten sowie SAP-IDoc-Steuerzeichen ohne Maskierung in Klartext.",
-    "drop_plain_suffix_label": "Suffix der Klartextkopie:",
-    "partial_match_title": "Vollständige Wörter mit Teilübereinstimmungen",
-    "partial_match_desc": "Es wurden vollständige Wörter gefunden, die einen geschützten Wert enthalten, aber wegen Wortgrenzen übersprungen wurden. Wählen Sie aus, welche vollständig geschützt werden sollen:",
-    "partial_match_skip": "Überspringen",
-    "partial_match_confirm": "Auswahl schützen"
+    "vault_pwd_change_title": "Tresorpasswort ändern",
+    "vault_pwd_confirm_label": "Neues Passwort bestätigen:",
+    "vault_pwd_current_label": "Aktuelles Passwort:",
+    "vault_pwd_current_required": "Bitte geben Sie das aktuelle Passwort ein.",
+    "vault_pwd_mismatch": "Die neuen Passwörter stimmen nicht überein.",
+    "vault_pwd_new_label": "Neues Passwort:",
+    "vault_pwd_new_required": "Das neue Passwort darf nicht leer sein.",
+    "vault_pwd_set_title": "Tresorpasswort festlegen"
   },
   "pairs": {
     "btn_add_pair": "Paar hinzufügen",
@@ -422,6 +443,8 @@
     "deselect_all_tooltip": "Auswahl aller markierten Paare aufheben",
     "edit_tooltip": "Geschützten Wert bearbeiten",
     "filter_all": "Alle",
+    "filter_ignored": "Ignoriert",
+    "filter_protected": "Geschützt",
     "learning_btn": "Lernmuster",
     "learning_tooltip": "Gelernte Strukturmuster (ohne sensible Daten) prüfen und auf GitHub teilen",
     "no_pairs": "Keine Zuordnungen in diesem Tresor",
@@ -433,9 +456,7 @@
     "subtitle": "Verwalten, bearbeiten oder ergänzen Sie Zuordnungen vertraulicher Token und ihrer Ersatzwerte im aktiven Tresor.",
     "tip_desc": "Jedes Paar verknüpft ein vertrauliches Token (Name, Ausweis, IBAN, E-Mail oder Geheimnis) mit seinem geschützten Ersatzwert. Sie können Paare manuell hinzufügen oder bearbeiten. Jede Änderung wird sofort mit der verschlüsselten Tresordatei synchronisiert.",
     "tip_title": "Verwaltung von Token-Paaren",
-    "title": "Token-Paare",
-    "filter_protected": "Geschützt",
-    "filter_ignored": "Ignoriert"
+    "title": "Token-Paare"
   },
   "status": {
     "all_marked_omit": "🚫 Alle Entitäten zum Auslassen markiert (werden nicht geschützt).",
@@ -485,6 +506,7 @@
     "domains_save_error": "❌ Fehler beim Speichern der Domänenliste:",
     "domains_saved": "✅ Liste ausgeschlossener URLs und Domänen gespeichert",
     "dropped_item_error": "Fehler beim Verarbeiten des abgelegten Elements:",
+    "duplicate_pseudonym_error": "Diese Ersetzung ist bereits einem anderen Originalwert zugewiesen. Jeder geschützte Wert muss eindeutig sein.",
     "enter_audit_text_prompt": "Bitte geben Sie Text in die Fenster ein, um ihn zu prüfen.",
     "enter_clear_text_prompt": "Bitte geben Sie Text in das Klartext-Fenster ein, um ihn zu schützen.",
     "enter_prot_text_prompt": "Bitte geben Sie Text in das Geschützter-Text-Fenster ein, um ihn wiederherzustellen.",
@@ -511,6 +533,7 @@
     "label_inspected_file": "Geprüfte Datei",
     "label_omitted_fp": "Ausgelassene Fehlalarme",
     "label_saved_file": "Gespeicherte Datei",
+    "label_saved_plain_file": "Dekodierte Klartextkopie",
     "label_source_file": "Quelldatei",
     "label_time": "Dauer",
     "learning_clear_confirm": "Alle lokal gelernten Strukturmuster löschen?",
@@ -535,6 +558,7 @@
     "pairs_batch_deleted_ok": "✅ Ausgewählte Paare erfolgreich gelöscht.",
     "panels_cleared": "Beide Fenster wurden geleert (im Sitzungsverlauf gespeichert).",
     "pattern_learned_ok": "🧠 Strukturmuster ohne sensible Daten gelernt",
+    "plain_exported_ok": "Dekodierter Klartext gespeichert",
     "protect_error": "Fehler beim Schützen der Daten:",
     "ready": "Bereit. Fügen Sie Text ein oder wählen Sie eine Datei zur Verarbeitung aus.",
     "resource_warning_confirm": "⚠️ Systemressourcen-Warnung:",
@@ -567,6 +591,8 @@
     "vault_not_exist": "ℹ️ Der Tresor existiert nicht. Legen Sie ein Passwort zur Initialisierung fest:",
     "vault_open_error": "Fehler beim Öffnen des Tresors:",
     "vault_pwd_mandatory_alert": "⚠️ Ein Passwort ist zwingend erforderlich, um den Tresor zu initialisieren und zu schützen.",
+    "vault_pwd_update_error": "Fehler beim Aktualisieren des Passworts:",
+    "vault_pwd_updated_ok": "🔑 Passwort erfolgreich aktualisiert für Tresor",
     "vault_rename_error": "Fehler beim Umbenennen:",
     "vault_renamed_ok": "✅ Tresor umbenannt:",
     "vault_restore_bak_confirm": "⚠️ Tresor aus der letzten automatischen Sicherung (.bak) wiederherstellen? Der vorherige Zustand wird wiederhergestellt.",
@@ -577,10 +603,7 @@
     "view_reencode": "📦 Kodierte Ansicht aktiv: Beim Klick auf Schützen wird der Inhalt bereinigt und neu kodiert.",
     "watch_started_protect": "👀 Zwischenablage-Überwachung aktiv (Schutz).",
     "watch_started_restore": "👀 Zwischenablage-Überwachung aktiv (Wiederherstellung).",
-    "watch_stopped": "⏸️ Zwischenablage-Überwachung angehalten.",
-    "plain_exported_ok": "Dekodierter Klartext gespeichert",
-    "label_saved_plain_file": "Dekodierte Klartextkopie",
-    "duplicate_pseudonym_error": "Diese Ersetzung ist bereits einem anderen Originalwert zugewiesen. Jeder geschützte Wert muss eindeutig sein."
+    "watch_stopped": "⏸️ Zwischenablage-Überwachung angehalten."
   },
   "studio": {
     "autocopy_btn": "Auto-Kopieren",
@@ -634,6 +657,8 @@
     "privacy_tooltip_active": "Privatsphären-Modus aktiv: Originalwerte unscharf",
     "privacy_tooltip_inactive": "Privatsphären-Modus aktivieren (Daten für Bildschirmfreigabe verbergen)",
     "quick_samples": "Schnellbeispiele",
+    "save_plain_decoded_btn": "Als Klartext speichern",
+    "save_plain_decoded_tooltip": "Dekodiert lesbare Nutzdaten (Base64, Hex, URL) und SAP-IDoc-Trennzeichen in Klartext unter einem anderen Namen",
     "see_details": "Details anzeigen",
     "stats_entropy": "Erhaltene Entropie",
     "stats_tokens": "Geschützte Token",
@@ -646,9 +671,7 @@
     "view_markdown_tooltip": "Markdown-Modus (schützt automatisch und zeigt formatierte Vorschau)",
     "view_return": "Zurück zur Transformation",
     "view_return_tooltip": "Zurück zu den Transformationsfenstern",
-    "view_tokens": "Token anzeigen",
-    "save_plain_decoded_btn": "Als Klartext speichern",
-    "save_plain_decoded_tooltip": "Dekodiert lesbare Nutzdaten (Base64, Hex, URL) und SAP-IDoc-Trennzeichen in Klartext unter einem anderen Namen"
+    "view_tokens": "Token anzeigen"
   },
   "tabs": {
     "config": "Einstellungen",
@@ -677,6 +700,7 @@
     "btn_restore": "Sicherung wiederherstellen",
     "btn_restore_tooltip": "LexiShield-Sicherungsarchiv wiederherstellen (.tar.bz2 / .lexibak)",
     "btn_unlock": "Entsperren",
+    "change_password_tooltip": "Passwort dieses Tresors ändern",
     "col_actions": "Aktionen",
     "col_filename": "Dateiname",
     "col_path": "Absoluter Pfad",
@@ -689,6 +713,7 @@
     "rename_tooltip": "Umbenennen",
     "restore_bak_tooltip": "Aus der letzten automatischen Sicherung (.bak) wiederherstellen",
     "security_note": "ChaCha20-Poly1305-Verschlüsselung mit Argon2id-Ableitung",
+    "set_password_tooltip": "Passwort zum Verschlüsseln dieses Tresors festlegen",
     "status_encrypted": "Verschlüsselt",
     "status_plain": "Unverschlüsselt",
     "subtitle": "Verwalten Sie alle Tresore in Ihrem Profil (~/.lexishield) und erstellen Sie hochkomprimierte Sicherungen.",

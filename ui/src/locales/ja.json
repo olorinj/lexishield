@@ -1,75 +1,95 @@
 {
-  "tabs": {
-    "studio": "スタジオ",
-    "scanner": "スキャナー",
-    "pairs": "ペアとルール",
-    "vaults": "保管庫",
-    "watch": "監視哨",
-    "config": "設定",
-    "logs": "ログ"
+  "app": {
+    "window_title": "LexiShield — セマンティック難読化エンジン"
   },
-  "studio": {
-    "title": "匿名化スタジオ",
-    "input_placeholder": "ログまたは機密データをここに貼り付けてください...",
-    "output_placeholder": "サニタイズされた結果がここに表示されます...",
-    "btn_anonymize": "匿名化を実行",
-    "btn_deanonymize": "復元・逆匿名化",
-    "btn_copy": "コピー",
-    "btn_clear": "クリア",
-    "stats_tokens": "保護されたトークン",
-    "stats_entropy": "保持されたエントロピー",
-    "format_auto": "自動フォーマット検出",
-    "file_open": "ファイルを開く",
-    "file_save": "名前を付けて保存"
+  "common": {
+    "cancel": "キャンセル",
+    "confirm": "確認",
+    "error": "エラーが発生しました",
+    "loading": "読み込み中...",
+    "success": "処理が正常に完了しました"
   },
   "config": {
-    "title": "システム設定",
+    "btn_reset": "初期設定に戻す",
+    "btn_save": "設定を保存",
     "language": "表示言語",
-    "language_es": "Español",
-    "language_en": "English",
-    "language_fr": "Français",
     "language_de": "Deutsch",
-    "language_pt": "Português",
+    "language_en": "English",
+    "language_es": "Español",
+    "language_fr": "Français",
     "language_it": "Italiano",
-    "language_zh": "简体中文",
     "language_ja": "日本語",
-    "language_ru": "Русский",
-    "language_pl": "Polski",
-    "language_nl": "Nederlands",
     "language_ko": "한국어",
+    "language_nl": "Nederlands",
+    "language_pl": "Polski",
+    "language_pt": "Português",
+    "language_ru": "Русский",
+    "language_zh": "简体中文",
     "theme": "ビジュアルテーマ",
     "theme_dark": "ダーク",
     "theme_light": "ライト",
     "theme_system": "システム準拠",
-    "btn_reset": "初期設定に戻す",
-    "btn_save": "設定を保存"
+    "title": "システム設定"
   },
-  "vaults": {
-    "title": "暗号化保管庫の管理",
-    "active_vault": "有効な保管庫",
-    "btn_new": "新規保管庫",
-    "btn_lock": "ロック",
-    "btn_unlock": "ロック解除"
+  "dialogs": {
+    "filter_backups": "LexiShield バックアップ",
+    "filter_learning": "LexiShield 学習データ (JSON)",
+    "filter_vault": "LexiShield 保管庫"
   },
-  "common": {
-    "loading": "読み込み中...",
-    "success": "処理が正常に完了しました",
-    "error": "エラーが発生しました",
-    "cancel": "キャンセル",
-    "confirm": "確認"
+  "modals": {
+    "partial_match_confirm": "Protect selected",
+    "partial_match_desc": "Full words containing an already-protected value were found but skipped due to strict word boundaries. Select which ones to protect in full:",
+    "partial_match_skip": "Skip",
+    "partial_match_title": "Full words containing partial matches",
+    "vault_pwd_change_title": "保管庫のパスワードを変更",
+    "vault_pwd_confirm_label": "新しいパスワード（確認）:",
+    "vault_pwd_current_label": "現在のパスワード:",
+    "vault_pwd_current_required": "現在のパスワードを入力してください。",
+    "vault_pwd_mismatch": "新しいパスワードが一致しません。",
+    "vault_pwd_new_label": "新しいパスワード:",
+    "vault_pwd_new_required": "新しいパスワードを入力してください。",
+    "vault_pwd_set_title": "保管庫のパスワードを設定"
   },
   "pairs": {
     "filter_all": "すべて",
-    "filter_protected": "保護済み",
-    "filter_ignored": "無視"
+    "filter_ignored": "無視",
+    "filter_protected": "保護済み"
   },
   "status": {
-    "duplicate_pseudonym_error": "その置換値はすでに別の元の値に割り当てられています。各保護値は一意である必要があります。"
+    "duplicate_pseudonym_error": "その置換値はすでに別の元の値に割り当てられています。各保護値は一意である必要があります。",
+    "vault_pwd_update_error": "パスワード更新エラー:",
+    "vault_pwd_updated_ok": "🔑 保管庫のパスワードを更新しました:"
   },
-  "modals": {
-    "partial_match_title": "Full words containing partial matches",
-    "partial_match_desc": "Full words containing an already-protected value were found but skipped due to strict word boundaries. Select which ones to protect in full:",
-    "partial_match_skip": "Skip",
-    "partial_match_confirm": "Protect selected"
+  "studio": {
+    "btn_anonymize": "匿名化を実行",
+    "btn_clear": "クリア",
+    "btn_copy": "コピー",
+    "btn_deanonymize": "復元・逆匿名化",
+    "file_open": "ファイルを開く",
+    "file_save": "名前を付けて保存",
+    "format_auto": "自動フォーマット検出",
+    "input_placeholder": "ログまたは機密データをここに貼り付けてください...",
+    "output_placeholder": "サニタイズされた結果がここに表示されます...",
+    "stats_entropy": "保持されたエントロピー",
+    "stats_tokens": "保護されたトークン",
+    "title": "匿名化スタジオ"
+  },
+  "tabs": {
+    "config": "設定",
+    "logs": "ログ",
+    "pairs": "ペアとルール",
+    "scanner": "スキャナー",
+    "studio": "スタジオ",
+    "vaults": "保管庫",
+    "watch": "監視哨"
+  },
+  "vaults": {
+    "active_vault": "有効な保管庫",
+    "btn_lock": "ロック",
+    "btn_new": "新規保管庫",
+    "btn_unlock": "ロック解除",
+    "change_password_tooltip": "この保管庫のパスワードを変更",
+    "set_password_tooltip": "この保管庫を暗号化するパスワードを設定",
+    "title": "暗号化保管庫の管理"
   }
 }

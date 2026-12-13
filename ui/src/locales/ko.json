@@ -1,75 +1,95 @@
 {
-  "tabs": {
-    "studio": "스튜디오",
-    "scanner": "스캐너",
-    "pairs": "매핑 및 규칙",
-    "vaults": "보관함",
-    "watch": "실시간 감시",
-    "config": "설정",
-    "logs": "로그"
+  "app": {
+    "window_title": "LexiShield — 시맨틱 난독화 엔진"
   },
-  "studio": {
-    "title": "익명화 스튜디오",
-    "input_placeholder": "로그 또는 민감한 데이터를 여기에 붙여넣으세요...",
-    "output_placeholder": "정제된 결과가 여기에 표시됩니다...",
-    "btn_anonymize": "익명화 실행",
-    "btn_deanonymize": "역익명화 (복원)",
-    "btn_copy": "복사",
-    "btn_clear": "지우기",
-    "stats_tokens": "보호된 토큰 수",
-    "stats_entropy": "보존된 엔트로피",
-    "format_auto": "형식 자동 감지",
-    "file_open": "파일 열기",
-    "file_save": "다른 이름으로 저장"
+  "common": {
+    "cancel": "취소",
+    "confirm": "확인",
+    "error": "오류가 발생했습니다",
+    "loading": "로딩 중...",
+    "success": "작업이 성공적으로 완료되었습니다"
   },
   "config": {
-    "title": "시스템 설정",
+    "btn_reset": "기본값으로 복원",
+    "btn_save": "설정 저장",
     "language": "인터페이스 언어",
-    "language_es": "Español",
-    "language_en": "English",
-    "language_fr": "Français",
     "language_de": "Deutsch",
-    "language_pt": "Português",
+    "language_en": "English",
+    "language_es": "Español",
+    "language_fr": "Français",
     "language_it": "Italiano",
-    "language_zh": "简体中文",
     "language_ja": "日本語",
-    "language_ru": "Русский",
-    "language_pl": "Polski",
-    "language_nl": "Nederlands",
     "language_ko": "한국어",
+    "language_nl": "Nederlands",
+    "language_pl": "Polski",
+    "language_pt": "Português",
+    "language_ru": "Русский",
+    "language_zh": "简体中文",
     "theme": "시각 테마",
     "theme_dark": "어둡게",
     "theme_light": "밝게",
     "theme_system": "시스템 기본값",
-    "btn_reset": "기본값으로 복원",
-    "btn_save": "설정 저장"
+    "title": "시스템 설정"
   },
-  "vaults": {
-    "title": "암호화 보관함 관리",
-    "active_vault": "현재 활성 보관함",
-    "btn_new": "새 보관함",
-    "btn_lock": "잠금",
-    "btn_unlock": "잠금 해제"
+  "dialogs": {
+    "filter_backups": "LexiShield 백업",
+    "filter_learning": "LexiShield 학습 데이터 (JSON)",
+    "filter_vault": "LexiShield 금고"
   },
-  "common": {
-    "loading": "로딩 중...",
-    "success": "작업이 성공적으로 완료되었습니다",
-    "error": "오류가 발생했습니다",
-    "cancel": "취소",
-    "confirm": "확인"
+  "modals": {
+    "partial_match_confirm": "Protect selected",
+    "partial_match_desc": "Full words containing an already-protected value were found but skipped due to strict word boundaries. Select which ones to protect in full:",
+    "partial_match_skip": "Skip",
+    "partial_match_title": "Full words containing partial matches",
+    "vault_pwd_change_title": "금고 비밀번호 변경",
+    "vault_pwd_confirm_label": "새 비밀번호 확인:",
+    "vault_pwd_current_label": "현재 비밀번호:",
+    "vault_pwd_current_required": "현재 비밀번호를 입력하세요.",
+    "vault_pwd_mismatch": "새 비밀번호가 일치하지 않습니다.",
+    "vault_pwd_new_label": "새 비밀번호:",
+    "vault_pwd_new_required": "새 비밀번호는 비워 둘 수 없습니다.",
+    "vault_pwd_set_title": "금고 비밀번호 설정"
   },
   "pairs": {
     "filter_all": "전체",
-    "filter_protected": "보호됨",
-    "filter_ignored": "무시됨"
+    "filter_ignored": "무시됨",
+    "filter_protected": "보호됨"
   },
   "status": {
-    "duplicate_pseudonym_error": "해당 대체 값은 이미 다른 원본 값에 할당되어 있습니다. 각 보호 값은 고유해야 합니다."
+    "duplicate_pseudonym_error": "해당 대체 값은 이미 다른 원본 값에 할당되어 있습니다. 각 보호 값은 고유해야 합니다.",
+    "vault_pwd_update_error": "비밀번호 업데이트 오류:",
+    "vault_pwd_updated_ok": "🔑 금고 비밀번호가 업데이트되었습니다:"
   },
-  "modals": {
-    "partial_match_title": "Full words containing partial matches",
-    "partial_match_desc": "Full words containing an already-protected value were found but skipped due to strict word boundaries. Select which ones to protect in full:",
-    "partial_match_skip": "Skip",
-    "partial_match_confirm": "Protect selected"
+  "studio": {
+    "btn_anonymize": "익명화 실행",
+    "btn_clear": "지우기",
+    "btn_copy": "복사",
+    "btn_deanonymize": "역익명화 (복원)",
+    "file_open": "파일 열기",
+    "file_save": "다른 이름으로 저장",
+    "format_auto": "형식 자동 감지",
+    "input_placeholder": "로그 또는 민감한 데이터를 여기에 붙여넣으세요...",
+    "output_placeholder": "정제된 결과가 여기에 표시됩니다...",
+    "stats_entropy": "보존된 엔트로피",
+    "stats_tokens": "보호된 토큰 수",
+    "title": "익명화 스튜디오"
+  },
+  "tabs": {
+    "config": "설정",
+    "logs": "로그",
+    "pairs": "매핑 및 규칙",
+    "scanner": "스캐너",
+    "studio": "스튜디오",
+    "vaults": "보관함",
+    "watch": "실시간 감시"
+  },
+  "vaults": {
+    "active_vault": "현재 활성 보관함",
+    "btn_lock": "잠금",
+    "btn_new": "새 보관함",
+    "btn_unlock": "잠금 해제",
+    "change_password_tooltip": "이 금고의 비밀번호 변경",
+    "set_password_tooltip": "이 금고를 암호화할 비밀번호 설정",
+    "title": "암호화 보관함 관리"
   }
 }

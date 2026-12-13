@@ -1,75 +1,95 @@
 {
-  "tabs": {
-    "studio": "Studio",
-    "scanner": "Skaner",
-    "pairs": "Pary i reguły",
-    "vaults": "Magazyny",
-    "watch": "Strażnik",
-    "config": "Ustawienia",
-    "logs": "Dzienniki"
+  "app": {
+    "window_title": "LexiShield — Silnik semantycznej obfuskacji"
   },
-  "studio": {
-    "title": "Studio anonimizacji",
-    "input_placeholder": "Wklej tutaj swoje logi lub dane poufne...",
-    "output_placeholder": "Oczyszczony wynik pojawi się tutaj...",
-    "btn_anonymize": "Anonimizuj",
-    "btn_deanonymize": "Deanominizuj",
-    "btn_copy": "Kopiuj",
-    "btn_clear": "Wyczyść",
-    "stats_tokens": "Chronione tokeny",
-    "stats_entropy": "Zachowana entropia",
-    "format_auto": "Automatyczne wykrywanie",
-    "file_open": "Otwórz plik",
-    "file_save": "Zapisz jako"
+  "common": {
+    "cancel": "Anuluj",
+    "confirm": "Potwierdź",
+    "error": "Wystąpił błąd",
+    "loading": "Ładowanie...",
+    "success": "Operacja zakończona sukcesem"
   },
   "config": {
-    "title": "Ustawienia systemowe",
+    "btn_reset": "Przywróć domyślne",
+    "btn_save": "Zapisz ustawienia",
     "language": "Język interfejsu",
-    "language_es": "Español",
-    "language_en": "English",
-    "language_fr": "Français",
     "language_de": "Deutsch",
-    "language_pt": "Português",
+    "language_en": "English",
+    "language_es": "Español",
+    "language_fr": "Français",
     "language_it": "Italiano",
-    "language_zh": "简体中文",
     "language_ja": "日本語",
-    "language_ru": "Русский",
-    "language_pl": "Polski",
-    "language_nl": "Nederlands",
     "language_ko": "한국어",
+    "language_nl": "Nederlands",
+    "language_pl": "Polski",
+    "language_pt": "Português",
+    "language_ru": "Русский",
+    "language_zh": "简体中文",
     "theme": "Motyw wizualny",
     "theme_dark": "Ciemny",
     "theme_light": "Jasny",
     "theme_system": "Systemowy",
-    "btn_reset": "Przywróć domyślne",
-    "btn_save": "Zapisz ustawienia"
+    "title": "Ustawienia systemowe"
   },
-  "vaults": {
-    "title": "Zarządzanie zaszyfrowanymi magazynami",
-    "active_vault": "Aktywny magazyn",
-    "btn_new": "Nowy magazyn",
-    "btn_lock": "Zablokuj",
-    "btn_unlock": "Odblokuj"
+  "dialogs": {
+    "filter_backups": "Kopie zapasowe LexiShield",
+    "filter_learning": "Uczenie LexiShield (JSON)",
+    "filter_vault": "Sejf LexiShield"
   },
-  "common": {
-    "loading": "Ładowanie...",
-    "success": "Operacja zakończona sukcesem",
-    "error": "Wystąpił błąd",
-    "cancel": "Anuluj",
-    "confirm": "Potwierdź"
+  "modals": {
+    "partial_match_confirm": "Protect selected",
+    "partial_match_desc": "Full words containing an already-protected value were found but skipped due to strict word boundaries. Select which ones to protect in full:",
+    "partial_match_skip": "Skip",
+    "partial_match_title": "Full words containing partial matches",
+    "vault_pwd_change_title": "Zmień hasło sejfu",
+    "vault_pwd_confirm_label": "Potwierdź nowe hasło:",
+    "vault_pwd_current_label": "Obecne hasło:",
+    "vault_pwd_current_required": "Wprowadź obecne hasło.",
+    "vault_pwd_mismatch": "Nowe hasła nie są identyczne.",
+    "vault_pwd_new_label": "Nowe hasło:",
+    "vault_pwd_new_required": "Nowe hasło nie może być puste.",
+    "vault_pwd_set_title": "Ustaw hasło sejfu"
   },
   "pairs": {
     "filter_all": "Wszystkie",
-    "filter_protected": "Chronione",
-    "filter_ignored": "Ignorowane"
+    "filter_ignored": "Ignorowane",
+    "filter_protected": "Chronione"
   },
   "status": {
-    "duplicate_pseudonym_error": "To zastąpienie jest już przypisane do innej wartości oryginalnej. Każda chroniona wartość musi być unikalna."
+    "duplicate_pseudonym_error": "To zastąpienie jest już przypisane do innej wartości oryginalnej. Każda chroniona wartość musi być unikalna.",
+    "vault_pwd_update_error": "Błąd podczas aktualizacji hasła:",
+    "vault_pwd_updated_ok": "🔑 Hasło zostało pomyślnie zaktualizowane dla sejfu"
   },
-  "modals": {
-    "partial_match_title": "Full words containing partial matches",
-    "partial_match_desc": "Full words containing an already-protected value were found but skipped due to strict word boundaries. Select which ones to protect in full:",
-    "partial_match_skip": "Skip",
-    "partial_match_confirm": "Protect selected"
+  "studio": {
+    "btn_anonymize": "Anonimizuj",
+    "btn_clear": "Wyczyść",
+    "btn_copy": "Kopiuj",
+    "btn_deanonymize": "Deanominizuj",
+    "file_open": "Otwórz plik",
+    "file_save": "Zapisz jako",
+    "format_auto": "Automatyczne wykrywanie",
+    "input_placeholder": "Wklej tutaj swoje logi lub dane poufne...",
+    "output_placeholder": "Oczyszczony wynik pojawi się tutaj...",
+    "stats_entropy": "Zachowana entropia",
+    "stats_tokens": "Chronione tokeny",
+    "title": "Studio anonimizacji"
+  },
+  "tabs": {
+    "config": "Ustawienia",
+    "logs": "Dzienniki",
+    "pairs": "Pary i reguły",
+    "scanner": "Skaner",
+    "studio": "Studio",
+    "vaults": "Magazyny",
+    "watch": "Strażnik"
+  },
+  "vaults": {
+    "active_vault": "Aktywny magazyn",
+    "btn_lock": "Zablokuj",
+    "btn_new": "Nowy magazyn",
+    "btn_unlock": "Odblokuj",
+    "change_password_tooltip": "Zmień hasło tego sejfu",
+    "set_password_tooltip": "Ustaw hasło, aby zaszyfrować ten sejf",
+    "title": "Zarządzanie zaszyfrowanymi magazynami"
   }
 }

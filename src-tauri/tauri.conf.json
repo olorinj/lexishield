@@ -13,7 +13,7 @@
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "LexiShield - Motor de Ofuscación Semántica",
+        "title": "LexiShield",
         "width": 1200,
         "height": 800,
         "minWidth": 950,

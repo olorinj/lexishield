@@ -1,75 +1,95 @@
 {
-  "tabs": {
-    "studio": "Студия",
-    "scanner": "Сканер",
-    "pairs": "Пары и правила",
-    "vaults": "Хранилища",
-    "watch": "Страж",
-    "config": "Настройки",
-    "logs": "Журналы"
+  "app": {
+    "window_title": "LexiShield — Движок семантической обфускации"
   },
-  "studio": {
-    "title": "Студия анонимизации",
-    "input_placeholder": "Вставьте сюда логи или конфиденциальные данные...",
-    "output_placeholder": "Очищенный результат появится здесь...",
-    "btn_anonymize": "Анонимизировать",
-    "btn_deanonymize": "Деанонимизировать",
-    "btn_copy": "Копировать",
-    "btn_clear": "Очистить",
-    "stats_tokens": "Защищенные токены",
-    "stats_entropy": "Сохраненная энтропия",
-    "format_auto": "Автоопределение",
-    "file_open": "Открыть файл",
-    "file_save": "Сохранить как"
+  "common": {
+    "cancel": "Отмена",
+    "confirm": "Подтвердить",
+    "error": "Произошла ошибка",
+    "loading": "Загрузка...",
+    "success": "Операция успешно завершена"
   },
   "config": {
-    "title": "Настройки системы",
+    "btn_reset": "Сбросить по умолчанию",
+    "btn_save": "Сохранить настройки",
     "language": "Язык интерфейса",
-    "language_es": "Español",
-    "language_en": "English",
-    "language_fr": "Français",
     "language_de": "Deutsch",
-    "language_pt": "Português",
+    "language_en": "English",
+    "language_es": "Español",
+    "language_fr": "Français",
     "language_it": "Italiano",
-    "language_zh": "简体中文",
     "language_ja": "日本語",
-    "language_ru": "Русский",
-    "language_pl": "Polski",
-    "language_nl": "Nederlands",
     "language_ko": "한국어",
+    "language_nl": "Nederlands",
+    "language_pl": "Polski",
+    "language_pt": "Português",
+    "language_ru": "Русский",
+    "language_zh": "简体中文",
     "theme": "Тема оформления",
     "theme_dark": "Темная",
     "theme_light": "Светлая",
     "theme_system": "Системная",
-    "btn_reset": "Сбросить по умолчанию",
-    "btn_save": "Сохранить настройки"
+    "title": "Настройки системы"
   },
-  "vaults": {
-    "title": "Управление зашифрованными хранилищами",
-    "active_vault": "Активное хранилище",
-    "btn_new": "Новое хранилище",
-    "btn_lock": "Заблокировать",
-    "btn_unlock": "Разблокировать"
+  "dialogs": {
+    "filter_backups": "Резервные копии LexiShield",
+    "filter_learning": "Обучение LexiShield (JSON)",
+    "filter_vault": "Хранилище LexiShield"
   },
-  "common": {
-    "loading": "Загрузка...",
-    "success": "Операция успешно завершена",
-    "error": "Произошла ошибка",
-    "cancel": "Отмена",
-    "confirm": "Подтвердить"
+  "modals": {
+    "partial_match_confirm": "Protect selected",
+    "partial_match_desc": "Full words containing an already-protected value were found but skipped due to strict word boundaries. Select which ones to protect in full:",
+    "partial_match_skip": "Skip",
+    "partial_match_title": "Full words containing partial matches",
+    "vault_pwd_change_title": "Изменить пароль хранилища",
+    "vault_pwd_confirm_label": "Подтвердите новый пароль:",
+    "vault_pwd_current_label": "Текущий пароль:",
+    "vault_pwd_current_required": "Введите текущий пароль.",
+    "vault_pwd_mismatch": "Новые пароли не совпадают.",
+    "vault_pwd_new_label": "Новый пароль:",
+    "vault_pwd_new_required": "Новый пароль не может быть пустым.",
+    "vault_pwd_set_title": "Установить пароль хранилища"
   },
   "pairs": {
     "filter_all": "Все",
-    "filter_protected": "Защищённые",
-    "filter_ignored": "Игнорируемые"
+    "filter_ignored": "Игнорируемые",
+    "filter_protected": "Защищённые"
   },
   "status": {
-    "duplicate_pseudonym_error": "Эта замена уже назначена другому исходному значению. Каждое защищённое значение должно быть уникальным."
+    "duplicate_pseudonym_error": "Эта замена уже назначена другому исходному значению. Каждое защищённое значение должно быть уникальным.",
+    "vault_pwd_update_error": "Ошибка при обновлении пароля:",
+    "vault_pwd_updated_ok": "🔑 Пароль успешно обновлён для хранилища"
   },
-  "modals": {
-    "partial_match_title": "Full words containing partial matches",
-    "partial_match_desc": "Full words containing an already-protected value were found but skipped due to strict word boundaries. Select which ones to protect in full:",
-    "partial_match_skip": "Skip",
-    "partial_match_confirm": "Protect selected"
+  "studio": {
+    "btn_anonymize": "Анонимизировать",
+    "btn_clear": "Очистить",
+    "btn_copy": "Копировать",
+    "btn_deanonymize": "Деанонимизировать",
+    "file_open": "Открыть файл",
+    "file_save": "Сохранить как",
+    "format_auto": "Автоопределение",
+    "input_placeholder": "Вставьте сюда логи или конфиденциальные данные...",
+    "output_placeholder": "Очищенный результат появится здесь...",
+    "stats_entropy": "Сохраненная энтропия",
+    "stats_tokens": "Защищенные токены",
+    "title": "Студия анонимизации"
+  },
+  "tabs": {
+    "config": "Настройки",
+    "logs": "Журналы",
+    "pairs": "Пары и правила",
+    "scanner": "Сканер",
+    "studio": "Студия",
+    "vaults": "Хранилища",
+    "watch": "Страж"
+  },
+  "vaults": {
+    "active_vault": "Активное хранилище",
+    "btn_lock": "Заблокировать",
+    "btn_new": "Новое хранилище",
+    "btn_unlock": "Разблокировать",
+    "change_password_tooltip": "Изменить пароль этого хранилища",
+    "set_password_tooltip": "Установить пароль для шифрования хранилища",
+    "title": "Управление зашифрованными хранилищами"
   }
 }
