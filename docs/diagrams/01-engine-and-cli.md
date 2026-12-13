@@ -82,3 +82,4 @@ flowchart TD
     F -- "No" --> I
     I --> J["Devolver (String resultante, replacements_count)"]
 ```
+

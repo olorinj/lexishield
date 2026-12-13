@@ -52,3 +52,4 @@ flowchart TD
     B --> C["Aplicar reemplazo sobre cada campo sin mutar delimitadores"]
     C --> D["Reconstruir trama SAP IDoc íntegra"]
 ```
+

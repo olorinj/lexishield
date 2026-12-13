@@ -73,3 +73,4 @@ flowchart TD
     B --> C["find_matches(text) -> Custom(nombre_regla)"]
     C --> D["generate_pseudonym(): prefijo personalizado + hash corto"]
 ```
+
