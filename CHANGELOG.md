@@ -5,7 +5,7 @@ Todos los cambios notables de este proyecto se documentarán en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [No publicado]
+## [3.0.1] - 2026-12-13
 
 ### Añadido
 - **Poner y cambiar contraseña de bóvedas (`src/vault.rs`, `src-tauri/src/main.rs`, `ui/src/App.svelte`):** Añadida `change_vault_password` / `change_vault_password_file` y el botón 🔑 en cada tarjeta de la pestaña *Bóvedas* para cifrar bóvedas sin contraseña o cambiar la contraseña de bóvedas ya cifradas (exigiendo siempre nueva contraseña no vacía y sincronizando la bóveda activa en memoria).
