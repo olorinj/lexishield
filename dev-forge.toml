@@ -1,0 +1,48 @@
+# Manifiesto declarativo de compilación y dependencias para dev-forge
+# Permite a dev-forge descubrir todos los targets (CLI + 3 GUIs) y verificar dependencias en la VM.
+
+[project]
+name = "lexishield"
+version = "3.1.0"
+language = "rust"
+
+[targets.cli]
+manifest = "Cargo.toml"
+binary = "lexishield"
+release_suffix_unix = "-cli"
+
+[targets.gui.tauri]
+manifest = "src-tauri/Cargo.toml"
+binary = "lexishield-tauri"
+frontend_dir = "ui"
+frontend_build = "npm run build"
+linux_apt_deps = [
+  "libwebkit2gtk-4.1-dev",
+  "libgtk-3-dev",
+  "libayatana-appindicator3-dev",
+  "librsvg2-dev",
+  "libssl-dev",
+  "pkg-config",
+]
+
+[targets.gui.egui]
+manifest = "src-egui/Cargo.toml"
+binary = "lexishield-egui"
+linux_apt_deps = [
+  "libxkbcommon-dev",
+  "libwayland-dev",
+  "libgl1-mesa-dev",
+  "pkg-config",
+]
+
+[targets.gui.slint]
+manifest = "src-slint/Cargo.toml"
+binary = "lexishield-slint"
+linux_apt_deps = [
+  "libfontconfig1-dev",
+  "libxkbcommon-dev",
+  "libwayland-dev",
+  "libgl1-mesa-dev",
+  "pkg-config",
+]
+android_feature = "mobile"

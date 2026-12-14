@@ -1566,12 +1566,12 @@ fn main() {
                         let _ = std::fs::create_dir_all(&apps_dir);
 
                         let icon_bytes = include_bytes!("../icons/128x128.png");
-                        let _ = std::fs::write(icons_dir.join("lexishield-gui.png"), icon_bytes);
+                        let _ = std::fs::write(icons_dir.join("lexishield-tauri.png"), icon_bytes);
                         let _ = std::fs::write(icons_dir.join("com.lexishield.desktop.png"), icon_bytes);
 
                         let desktop_file = apps_dir.join("com.lexishield.desktop.desktop");
                         if !desktop_file.exists() {
-                            let content = "[Desktop Entry]\nType=Application\nName=LexiShield\nExec=lexishield-gui\nIcon=com.lexishield.desktop\nStartupWMClass=com.lexishield.desktop\nTerminal=false\nCategories=Utility;Security;\n";
+                            let content = "[Desktop Entry]\nType=Application\nName=LexiShield\nExec=lexishield-tauri\nIcon=com.lexishield.desktop\nStartupWMClass=com.lexishield.desktop\nTerminal=false\nCategories=Utility;Security;\n";
                             let _ = std::fs::write(desktop_file, content);
                         }
                     }

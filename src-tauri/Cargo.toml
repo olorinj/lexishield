@@ -1,5 +1,5 @@
 [package]
-name = "lexishield-gui"
+name = "lexishield-tauri"
 version = "3.1.0"
 description = "Interfaz Grafica de Usuario (GUI) de LexiShield"
 authors = ["Julio C. Semper"]
