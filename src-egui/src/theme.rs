@@ -16,6 +16,7 @@ pub struct Palette {
     pub success: Color32,
     pub warning: Color32,
     pub danger: Color32,
+    #[allow(dead_code)]
     pub badge_bg: Color32,
 }
 
@@ -85,16 +86,16 @@ pub fn apply_theme(ctx: &egui::Context, dark_mode: bool) {
     visuals.code_bg_color = visuals.extreme_bg_color;
     visuals.window_corner_radius = radius;
     visuals.menu_corner_radius = radius;
-    visuals.window_stroke = Stroke::new(1.0, palette.border);
+    visuals.window_stroke = Stroke::new(1.0_f32, palette.border);
 
     visuals.selection.bg_fill = palette.accent.linear_multiply(0.32);
-    visuals.selection.stroke = Stroke::new(1.0, palette.accent);
+    visuals.selection.stroke = Stroke::new(1.0_f32, palette.accent);
 
     // Non-interactive surfaces
     visuals.widgets.noninteractive.bg_fill = palette.surface_alt;
     visuals.widgets.noninteractive.weak_bg_fill = palette.surface;
-    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, palette.border);
-    visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0, palette.text_primary);
+    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, palette.border);
+    visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0_f32, palette.text_primary);
     visuals.widgets.noninteractive.corner_radius = radius;
 
     // Inactive widgets
@@ -104,8 +105,8 @@ pub fn apply_theme(ctx: &egui::Context, dark_mode: bool) {
         Color32::from_rgb(241, 245, 249)
     };
     visuals.widgets.inactive.weak_bg_fill = visuals.widgets.inactive.bg_fill;
-    visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, palette.border);
-    visuals.widgets.inactive.fg_stroke = Stroke::new(1.0, palette.text_primary);
+    visuals.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, palette.border);
+    visuals.widgets.inactive.fg_stroke = Stroke::new(1.0_f32, palette.text_primary);
     visuals.widgets.inactive.corner_radius = radius;
 
     // Hovered widgets
@@ -115,22 +116,22 @@ pub fn apply_theme(ctx: &egui::Context, dark_mode: bool) {
         Color32::from_rgb(226, 232, 240)
     };
     visuals.widgets.hovered.weak_bg_fill = visuals.widgets.hovered.bg_fill;
-    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, palette.accent);
-    visuals.widgets.hovered.fg_stroke = Stroke::new(1.0, palette.text_primary);
+    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, palette.accent);
+    visuals.widgets.hovered.fg_stroke = Stroke::new(1.0_f32, palette.text_primary);
     visuals.widgets.hovered.corner_radius = radius;
 
     // Active / pressed widgets
     visuals.widgets.active.bg_fill = palette.accent_active;
     visuals.widgets.active.weak_bg_fill = palette.accent_active;
-    visuals.widgets.active.bg_stroke = Stroke::new(1.0, palette.accent_hover);
-    visuals.widgets.active.fg_stroke = Stroke::new(1.0, Color32::WHITE);
+    visuals.widgets.active.bg_stroke = Stroke::new(1.0_f32, palette.accent_hover);
+    visuals.widgets.active.fg_stroke = Stroke::new(1.0_f32, Color32::WHITE);
     visuals.widgets.active.corner_radius = radius;
 
     // Open combo / menu widgets
     visuals.widgets.open.bg_fill = visuals.widgets.hovered.bg_fill;
     visuals.widgets.open.weak_bg_fill = visuals.widgets.hovered.bg_fill;
-    visuals.widgets.open.bg_stroke = Stroke::new(1.0, palette.accent);
-    visuals.widgets.open.fg_stroke = Stroke::new(1.0, palette.text_primary);
+    visuals.widgets.open.bg_stroke = Stroke::new(1.0_f32, palette.accent);
+    visuals.widgets.open.fg_stroke = Stroke::new(1.0_f32, palette.text_primary);
     visuals.widgets.open.corner_radius = radius;
 
     let mut style = (*ctx.style()).clone();
@@ -148,7 +149,7 @@ pub fn apply_theme(ctx: &egui::Context, dark_mode: bool) {
 pub fn card_frame(palette: Palette) -> egui::Frame {
     egui::Frame::NONE
         .fill(palette.surface_alt)
-        .stroke(Stroke::new(1.0, palette.border))
+        .stroke(Stroke::new(1.0_f32, palette.border))
         .corner_radius(CornerRadius::same(8))
         .inner_margin(Margin::same(10))
 }

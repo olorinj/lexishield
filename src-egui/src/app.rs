@@ -91,6 +91,7 @@ pub struct LexiApp {
 
     pub transform: tabs::transform::TransformState,
     pub pairs: tabs::pairs::PairsState,
+    #[allow(dead_code)]
     pub vaults_tab: tabs::vaults::VaultsState,
     pub watch: tabs::watch::WatchState,
     pub config_tab: tabs::config::ConfigState,
