@@ -58,3 +58,4 @@ export function detectInputFormat(inputText, selectedFormat, plainLabel = "PLAIN
   }
   return plainLabel;
 }
+

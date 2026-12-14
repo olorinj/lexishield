@@ -367,7 +367,7 @@ pub fn run_app() -> Result<(), slint::PlatformError> {
                         let weak_ui = weak_bg.clone();
                         let msg = format!(
                             "Protegido correctamente ({} sustituciones){save_note}",
-                            report.replacements_count
+                            report.replacements_applied
                         );
                         let _ = slint::invoke_from_event_loop(move || {
                             if let Some(u) = weak_ui.upgrade() {
@@ -426,7 +426,7 @@ pub fn run_app() -> Result<(), slint::PlatformError> {
                         let weak_ui = weak_bg.clone();
                         let msg = format!(
                             "Restaurado correctamente ({} sustituciones)",
-                            report.replacements_count
+                            report.replacements_applied
                         );
                         let _ = slint::invoke_from_event_loop(move || {
                             if let Some(u) = weak_ui.upgrade() {
@@ -993,7 +993,7 @@ pub fn run_app() -> Result<(), slint::PlatformError> {
                     };
 
                     if let Ok((output, report)) = transform_res {
-                        if report.replacements_count > 0 && output != current {
+                        if report.replacements_applied > 0 && output != current {
                             if let Err(err) = set_clipboard_text(&output) {
                                 log::warn!("Clipboard write failed: {err}");
                             } else {
@@ -1009,7 +1009,7 @@ pub fn run_app() -> Result<(), slint::PlatformError> {
                                     "Protegido ➔ Original"
                                 }),
                                 preview: SharedString::from(preview.replace('\n', " ")),
-                                replacements: i32::try_from(report.replacements_count)
+                                replacements: i32::try_from(report.replacements_applied)
                                     .unwrap_or(i32::MAX),
                             };
 

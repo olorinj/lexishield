@@ -4,6 +4,8 @@ dist/
 dist-cli/
 ui/dist/
 src-tauri/target/
+src-egui/target/
+src-slint/target/
 src-tauri/bin/
 .svelte-kit/
 
