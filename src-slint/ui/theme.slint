@@ -1,0 +1,20 @@
+// Semantic design tokens for LexiShield Slint UI (Dark / Light modes).
+
+export global Theme {
+    in-out property <bool> dark-mode: true;
+
+    out property <color> bg: root.dark-mode ? #0f172a : #f8fafc;
+    out property <color> surface: root.dark-mode ? #1e293b : #ffffff;
+    out property <color> bar: root.dark-mode ? #162033 : #e2e8f0;
+    out property <color> border: root.dark-mode ? #334155 : #cbd5e1;
+    out property <color> text: root.dark-mode ? #f1f5f9 : #0f172a;
+    out property <color> muted: root.dark-mode ? #94a3b8 : #475569;
+    out property <color> accent: root.dark-mode ? #38bdf8 : #0284c7;
+    out property <color> accent-soft: root.dark-mode ? #0c4a6e : #e0f2fe;
+    out property <color> success: root.dark-mode ? #34d399 : #059669;
+    out property <color> danger: root.dark-mode ? #f87171 : #dc2626;
+    out property <color> warning: root.dark-mode ? #fbbf24 : #d97706;
+
+    out property <length> radius: 8px;
+    out property <length> radius-sm: 4px;
+}

@@ -25,6 +25,10 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 - **Modularización y ergonomía Svelte (`ui/src/lib/`):** Extraídos `editorMetrics.js` (`TextEncoder` y gutter cacheados), `ConfirmModal.svelte` y `GlobalToast.svelte`, eliminando el 100% de llamadas bloqueantes `alert()` y `confirm()`.
 - **Fugas, accesibilidad y ventana (`ui/src/App.svelte`, `src-tauri/src/main.rs`):** Corregida fuga del listener `scan-progress` en `onDestroy`, throttle de 2 s en `mousemove`, soporte de teclado/ARIA (`tabindex`, `role="button"`, `aria-sort`) en overlays y cabeceras ordenables, clamping dinámico de altura de ventana al monitor actual y localización dinámica del menú del tray (`update_tray_labels`).
 
+### Añadido (Interfaces gráficas paralelas)
+- **GUI nativa en `egui / eframe` (`src-egui/`):** Crate paralelo 100% Rust puro sin WebView (MIT/Apache-2.0) compartiendo el motor `lexishield` y los catálogos `ui/src/locales/*.json`, con las 5 pestañas (*Transformación*, *Pares* virtualizado con `TableBuilder`, *Bóvedas*, *Monitor*, *Ajustes*), doble barra adaptativa, modo privacidad y ayuda contextual `❔`.
+- **GUI nativa y móvil en `Slint` (`src-slint/`):** Crate paralelo declarativo Fluent/Material sin WebView con atribución *Royalty-Free*, compartiendo el motor `lexishield` y los catálogos i18n, con las 5 pestañas, ayuda contextual `❔` y feature opcional `mobile` preparada para compilación Android en `dev-forge`.
+
 ### Documentación
 - Sincronizados `README.md`, `docs/architecture.md`, `docs/specs.md`, `docs/contributing.md` y `CHANGELOG.md` (enlaces relativos, corrección de erratas y eliminación de cabeceras duplicadas).
 

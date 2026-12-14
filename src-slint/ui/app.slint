@@ -1,0 +1,1274 @@
+import { Button, ComboBox, LineEdit, ListView, TextEdit } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+
+export { Theme }
+
+export struct PairItem {
+    detector-type: string,
+    original: string,
+    pseudonym: string,
+    omitted: bool,
+}
+
+export struct VaultItem {
+    name: string,
+    path: string,
+    size: string,
+    encrypted: bool,
+    has-backup: bool,
+}
+
+export struct WatchEntry {
+    timestamp: string,
+    direction: string,
+    preview: string,
+    replacements: int,
+}
+
+component TabButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> active;
+    callback clicked();
+
+    height: 30px;
+    min-width: 96px;
+    border-radius: Theme.radius-sm;
+    background: root.active ? Theme.accent-soft : (ta.has-hover ? Theme.surface : transparent);
+    border-width: root.active ? 1px : 0px;
+    border-color: root.active ? Theme.accent : transparent;
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        alignment: center;
+        Text {
+            text: root.label;
+            color: root.active ? Theme.accent : Theme.text;
+            font-size: 13px;
+            font-weight: root.active ? 700 : 500;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component IconToggle inherits Rectangle {
+    in property <string> icon;
+    in property <bool> active: false;
+    callback clicked();
+
+    width: 32px;
+    height: 30px;
+    border-radius: Theme.radius-sm;
+    background: root.active ? Theme.accent-soft : (ta.has-hover ? Theme.surface : transparent);
+    border-width: 1px;
+    border-color: root.active ? Theme.accent : Theme.border;
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+
+    Text {
+        text: root.icon;
+        color: Theme.text;
+        font-size: 14px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "LexiShield — Protección Semántica";
+    preferred-width: 1120px;
+    preferred-height: 720px;
+    min-width: 780px;
+    min-height: 540px;
+    background: Theme.bg;
+
+    // Navigation & global state
+    in-out property <int> active-tab: 0;
+    in-out property <bool> privacy-mode: false;
+    in-out property <bool> busy: false;
+    in-out property <string> status-message: "Listo";
+    in-out property <bool> status-is-error: false;
+    in-out property <string> active-vault-name: "default.lexi";
+    in-out property <bool> active-vault-unlocked: false;
+
+    // Tab labels (updated on language change)
+    in-out property <string> tab-transform-label: "Transformación";
+    in-out property <string> tab-pairs-label: "Pares";
+    in-out property <string> tab-vaults-label: "Bóvedas";
+    in-out property <string> tab-monitor-label: "Monitor";
+    in-out property <string> tab-settings-label: "Ajustes";
+
+    // Tab 0: Transformación
+    in-out property <string> clear-text: "";
+    in-out property <string> protected-text: "";
+    in-out property <int> format-index: 0;
+    in property <[string]> format-options: ["Auto", "JSON", "XML", "Log", "Texto plano", "IDoc"];
+
+    // Tab 1: Pares
+    in-out property <int> pairs-filter: 0; // 0 = Todos, 1 = Protegidos, 2 = Ignorados
+    in-out property <string> pairs-search: "";
+    in-out property <int> pairs-total-count: 0;
+    in-out property <[PairItem]> pairs-model: [];
+    in-out property <string> new-pair-original: "";
+    in-out property <string> new-pair-pseudonym: "";
+    in-out property <int> new-pair-type-index: 0;
+    in property <[string]> detector-type-options: [
+        "Custom (Manual)",
+        "IPv4",
+        "Domain/FQDN",
+        "Email",
+        "Hostname",
+        "GUID/UUID",
+        "Secret/API Key",
+        "DNI/NIE",
+        "Telephone"
+    ];
+
+    // Tab 2: Bóvedas
+    in-out property <[VaultItem]> vaults-model: [];
+    in-out property <string> new-vault-name: "";
+    in-out property <string> new-vault-password: "";
+
+    // Tab 3: Monitor
+    in-out property <bool> watch-running: false;
+    in-out property <int> watch-direction: 0; // 0 = Proteger, 1 = Restaurar
+    in-out property <[WatchEntry]> watch-history: [];
+
+    // Tab 4: Ajustes
+    in-out property <int> language-index: 0;
+    in property <[string]> language-options: ["es", "en", "fr", "de", "it", "zh"];
+    in-out property <string> config-path: "~/.lexishield/config.toml";
+
+    // Contextual Help Overlay
+    in-out property <bool> show-help: false;
+    in-out property <string> help-title: "Ayuda contextual";
+    in-out property <string> help-body: "";
+
+    // Vault Password Modal (🔑)
+    in-out property <bool> show-password-modal: false;
+    in-out property <string> password-modal-vault: "";
+    in-out property <bool> password-modal-is-change: false;
+    in-out property <bool> password-modal-require-current: false;
+    in-out property <string> password-current-input: "";
+    in-out property <string> password-new-input: "";
+
+    // Callbacks wired to Rust
+    callback protect-text-clicked();
+    callback restore-text-clicked();
+    callback clear-transform-clicked();
+
+    callback pairs-filter-changed(int);
+    callback pairs-search-changed(string);
+    callback add-pair-clicked(string, string, string);
+    callback toggle-omit-pair(string);
+    callback delete-pair(string);
+    callback refresh-pairs-clicked();
+
+    callback refresh-vaults-clicked();
+    callback select-vault-clicked(string);
+    callback create-vault-clicked(string, string);
+    callback open-password-modal(string, bool, bool);
+    callback submit-password-modal(string, string, string, bool);
+
+    callback toggle-watch-clicked();
+    callback watch-direction-changed(int);
+    callback clear-watch-history-clicked();
+
+    callback language-changed(string);
+    callback save-settings-clicked();
+    callback reset-settings-clicked();
+    callback open-help-clicked(int);
+
+    VerticalLayout {
+        spacing: 0px;
+
+        // =====================================================================
+        // TIER 1: UNIVERSAL TOP BAR
+        // =====================================================================
+        Rectangle {
+            height: 44px;
+            background: Theme.bar;
+            border-width: 1px;
+            border-color: Theme.border;
+
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                spacing: 8px;
+                alignment: space-between;
+
+                // Brand + 5 Navigation Tabs
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+
+                    Text {
+                        text: "🛡️ LexiShield";
+                        color: Theme.accent;
+                        font-size: 15px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+
+                    Rectangle { width: 1px; height: 22px; background: Theme.border; }
+
+                    TabButton {
+                        label: root.tab-transform-label;
+                        active: root.active-tab == 0;
+                        clicked => { root.active-tab = 0; }
+                    }
+                    TabButton {
+                        label: root.tab-pairs-label;
+                        active: root.active-tab == 1;
+                        clicked => { root.active-tab = 1; root.refresh-pairs-clicked(); }
+                    }
+                    TabButton {
+                        label: root.tab-vaults-label;
+                        active: root.active-tab == 2;
+                        clicked => { root.active-tab = 2; root.refresh-vaults-clicked(); }
+                    }
+                    TabButton {
+                        label: root.tab-monitor-label;
+                        active: root.active-tab == 3;
+                        clicked => { root.active-tab = 3; }
+                    }
+                    TabButton {
+                        label: root.tab-settings-label;
+                        active: root.active-tab == 4;
+                        clicked => { root.active-tab = 4; }
+                    }
+                }
+
+                // Right Controls: Active Vault Badge + Privacy + Theme + Help (?)
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: end;
+
+                    // Active Vault Badge (clickable to unlock / change password)
+                    Rectangle {
+                        height: 30px;
+                        border-radius: Theme.radius-sm;
+                        background: Theme.surface;
+                        border-width: 1px;
+                        border-color: root.active-vault-unlocked ? Theme.success : Theme.warning;
+
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.open-password-modal(root.active-vault-name, false, false);
+                            }
+                        }
+
+                        HorizontalLayout {
+                            padding-left: 8px;
+                            padding-right: 8px;
+                            spacing: 4px;
+                            Text {
+                                text: (root.active-vault-unlocked ? "🔓 " : "🔒 ") + root.active-vault-name;
+                                color: Theme.text;
+                                font-size: 12px;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+
+                    // Privacy Mode Toggle
+                    IconToggle {
+                        icon: "👁️";
+                        active: root.privacy-mode;
+                        clicked => { root.privacy-mode = !root.privacy-mode; }
+                    }
+
+                    // Dark / Light Mode Toggle
+                    IconToggle {
+                        icon: Theme.dark-mode ? "☀️" : "🌙";
+                        active: false;
+                        clicked => { Theme.dark-mode = !Theme.dark-mode; }
+                    }
+
+                    // Tier-1 Unified Context-Aware Help Anchor (far right)
+                    IconToggle {
+                        icon: "❔";
+                        active: root.show-help;
+                        clicked => { root.open-help-clicked(root.active-tab); }
+                    }
+                }
+            }
+        }
+
+        // =====================================================================
+        // TIER 2: ADAPTIVE CONTEXT TOOLBAR (Changes per active tab)
+        // =====================================================================
+        Rectangle {
+            height: 40px;
+            background: Theme.surface;
+            border-width: 1px;
+            border-color: Theme.border;
+
+            // Context Bar for Tab 0: Transformación
+            if root.active-tab == 0 : HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                spacing: 8px;
+                alignment: space-between;
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        text: "Formato:";
+                        color: Theme.muted;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                    }
+                    ComboBox {
+                        width: 130px;
+                        model: root.format-options;
+                        current-index <=> root.format-index;
+                    }
+                    Button {
+                        text: "🛡️ ➔ Proteger";
+                        primary: true;
+                        enabled: !root.busy;
+                        clicked => { root.protect-text-clicked(); }
+                    }
+                    Button {
+                        text: "⮜ 🔄 Restaurar";
+                        enabled: !root.busy;
+                        clicked => { root.restore-text-clicked(); }
+                    }
+                    Button {
+                        text: "Limpiar";
+                        enabled: !root.busy;
+                        clicked => { root.clear-transform-clicked(); }
+                    }
+                }
+
+                Text {
+                    text: root.privacy-mode ? "👁️ Modo privacidad activo (datos ocultos)" : "Modo estándar";
+                    color: root.privacy-mode ? Theme.warning : Theme.muted;
+                    font-size: 12px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+            }
+
+            // Context Bar for Tab 1: Pares
+            if root.active-tab == 1 : HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                spacing: 8px;
+                alignment: space-between;
+
+                HorizontalLayout {
+                    spacing: 6px;
+                    Button {
+                        text: "Todos";
+                        primary: root.pairs-filter == 0;
+                        clicked => {
+                            root.pairs-filter = 0;
+                            root.pairs-filter-changed(0);
+                        }
+                    }
+                    Button {
+                        text: "Protegidos";
+                        primary: root.pairs-filter == 1;
+                        clicked => {
+                            root.pairs-filter = 1;
+                            root.pairs-filter-changed(1);
+                        }
+                    }
+                    Button {
+                        text: "Ignorados";
+                        primary: root.pairs-filter == 2;
+                        clicked => {
+                            root.pairs-filter = 2;
+                            root.pairs-filter-changed(2);
+                        }
+                    }
+                    LineEdit {
+                        width: 240px;
+                        placeholder-text: "Buscar original, protegido o tipo...";
+                        text <=> root.pairs-search;
+                        edited(val) => { root.pairs-search-changed(val); }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        text: "Pares visibles: " + root.pairs-total-count;
+                        color: Theme.muted;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                    }
+                    Button {
+                        text: "↻ Actualizar";
+                        clicked => { root.refresh-pairs-clicked(); }
+                    }
+                }
+            }
+
+            // Context Bar for Tab 2: Bóvedas
+            if root.active-tab == 2 : HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                spacing: 8px;
+                alignment: space-between;
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    Button {
+                        text: "↻ Actualizar bóvedas";
+                        enabled: !root.busy;
+                        clicked => { root.refresh-vaults-clicked(); }
+                    }
+                    Button {
+                        text: "🔑 Cambiar contraseña activa";
+                        enabled: !root.busy;
+                        clicked => {
+                            root.open-password-modal(root.active-vault-name, true, true);
+                        }
+                    }
+                }
+
+                Text {
+                    text: "Bóveda activa: " + root.active-vault-name;
+                    color: Theme.muted;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                }
+            }
+
+            // Context Bar for Tab 3: Monitor
+            if root.active-tab == 3 : HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                spacing: 8px;
+                alignment: space-between;
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    Button {
+                        text: root.watch-running ? "⏹ Detener monitor" : "▶ Iniciar monitor";
+                        primary: !root.watch-running;
+                        clicked => { root.toggle-watch-clicked(); }
+                    }
+                    Button {
+                        text: "🛡️ ➔ Proteger";
+                        primary: root.watch-direction == 0;
+                        clicked => {
+                            root.watch-direction = 0;
+                            root.watch-direction-changed(0);
+                        }
+                    }
+                    Button {
+                        text: "⮜ 🔄 Restaurar";
+                        primary: root.watch-direction == 1;
+                        clicked => {
+                            root.watch-direction = 1;
+                            root.watch-direction-changed(1);
+                        }
+                    }
+                }
+
+                Button {
+                    text: "Limpiar historial";
+                    clicked => { root.clear-watch-history-clicked(); }
+                }
+            }
+
+            // Context Bar for Tab 4: Ajustes
+            if root.active-tab == 4 : HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                spacing: 8px;
+                alignment: space-between;
+
+                Text {
+                    text: "Configuración global de LexiShield";
+                    color: Theme.text;
+                    font-size: 13px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    Button {
+                        text: "Guardar";
+                        primary: true;
+                        clicked => { root.save-settings-clicked(); }
+                    }
+                    Button {
+                        text: "Restablecer";
+                        clicked => { root.reset-settings-clicked(); }
+                    }
+                }
+            }
+        }
+
+        // =====================================================================
+        // MAIN WORKSPACE VIEWPORT
+        // =====================================================================
+        Rectangle {
+            vertical-stretch: 1;
+            background: Theme.bg;
+
+            // -----------------------------------------------------------------
+            // TAB 0: TRANSFORMACIÓN
+            // -----------------------------------------------------------------
+            if root.active-tab == 0 : HorizontalLayout {
+                padding: 12px;
+                spacing: 12px;
+
+                // Clear Text Panel
+                Rectangle {
+                    horizontal-stretch: 1;
+                    background: Theme.surface;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    border-radius: Theme.radius;
+
+                    VerticalLayout {
+                        padding: 10px;
+                        spacing: 8px;
+
+                        HorizontalLayout {
+                            alignment: space-between;
+                            Text {
+                                text: "Texto claro (Original)";
+                                color: Theme.text;
+                                font-size: 13px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                            }
+                            Text {
+                                text: root.privacy-mode ? "🔒 Oculto" : "Visible";
+                                color: root.privacy-mode ? Theme.warning : Theme.muted;
+                                font-size: 11px;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        Rectangle {
+                            vertical-stretch: 1;
+                            border-radius: Theme.radius-sm;
+                            clip: true;
+
+                            TextEdit {
+                                width: 100%;
+                                height: 100%;
+                                font-size: 13px;
+                                text <=> root.clear-text;
+                            }
+
+                            if root.privacy-mode : Rectangle {
+                                width: 100%;
+                                height: 100%;
+                                background: Theme.bar;
+                                border-width: 1px;
+                                border-color: Theme.warning;
+                                border-radius: Theme.radius-sm;
+
+                                VerticalLayout {
+                                    alignment: center;
+                                    spacing: 6px;
+                                    Text {
+                                        text: "👁️ Contenido original oculto por Modo Privacidad";
+                                        color: Theme.warning;
+                                        font-size: 13px;
+                                        font-weight: 700;
+                                        horizontal-alignment: center;
+                                    }
+                                    Text {
+                                        text: "Desactiva el icono 👁️ en la barra superior para editar o visualizar el texto en claro.";
+                                        color: Theme.muted;
+                                        font-size: 12px;
+                                        horizontal-alignment: center;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Directional Bridge Controls
+                VerticalLayout {
+                    width: 132px;
+                    alignment: center;
+                    spacing: 10px;
+
+                    Button {
+                        text: "🛡️ ➔ Proteger";
+                        primary: true;
+                        enabled: !root.busy;
+                        clicked => { root.protect-text-clicked(); }
+                    }
+                    Button {
+                        text: "⮜ 🔄 Restaurar";
+                        enabled: !root.busy;
+                        clicked => { root.restore-text-clicked(); }
+                    }
+                }
+
+                // Protected Text Panel
+                Rectangle {
+                    horizontal-stretch: 1;
+                    background: Theme.surface;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    border-radius: Theme.radius;
+
+                    VerticalLayout {
+                        padding: 10px;
+                        spacing: 8px;
+
+                        Text {
+                            text: "Texto protegido (Seguro para compartir)";
+                            color: Theme.success;
+                            font-size: 13px;
+                            font-weight: 700;
+                        }
+
+                        TextEdit {
+                            vertical-stretch: 1;
+                            font-size: 13px;
+                            text <=> root.protected-text;
+                        }
+                    }
+                }
+            }
+
+            // -----------------------------------------------------------------
+            // TAB 1: PARES
+            // -----------------------------------------------------------------
+            if root.active-tab == 1 : VerticalLayout {
+                padding: 12px;
+                spacing: 10px;
+
+                // Manual Pair Addition Row
+                Rectangle {
+                    height: 52px;
+                    background: Theme.surface;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    border-radius: Theme.radius;
+
+                    HorizontalLayout {
+                        padding: 8px;
+                        spacing: 8px;
+
+                        ComboBox {
+                            width: 160px;
+                            model: root.detector-type-options;
+                            current-index <=> root.new-pair-type-index;
+                        }
+                        LineEdit {
+                            horizontal-stretch: 1;
+                            placeholder-text: "Valor original...";
+                            input-type: root.privacy-mode ? InputType.password : InputType.text;
+                            text <=> root.new-pair-original;
+                        }
+                        LineEdit {
+                            horizontal-stretch: 1;
+                            placeholder-text: "Valor protegido (o '=' para omitir)...";
+                            text <=> root.new-pair-pseudonym;
+                        }
+                        Button {
+                            text: "+ Añadir par";
+                            primary: true;
+                            enabled: !root.busy;
+                            clicked => {
+                                root.add-pair-clicked(
+                                    root.detector-type-options[root.new-pair-type-index],
+                                    root.new-pair-original,
+                                    root.new-pair-pseudonym
+                                );
+                            }
+                        }
+                    }
+                }
+
+                // Table Header
+                Rectangle {
+                    height: 32px;
+                    background: Theme.bar;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    border-radius: Theme.radius-sm;
+
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 10px;
+                        spacing: 8px;
+
+                        Text { width: 150px; text: "Tipo"; color: Theme.muted; font-size: 12px; font-weight: 700; vertical-alignment: center; }
+                        Text { horizontal-stretch: 1; text: "Valor original"; color: Theme.muted; font-size: 12px; font-weight: 700; vertical-alignment: center; }
+                        Text { horizontal-stretch: 1; text: "Valor protegido"; color: Theme.muted; font-size: 12px; font-weight: 700; vertical-alignment: center; }
+                        Text { width: 170px; text: "Acciones"; color: Theme.muted; font-size: 12px; font-weight: 700; vertical-alignment: center; }
+                    }
+                }
+
+                // Virtualized ListView of PairItem
+                Rectangle {
+                    vertical-stretch: 1;
+                    background: Theme.surface;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    border-radius: Theme.radius;
+
+                    ListView {
+                        width: 100%;
+                        height: 100%;
+
+                        for item[idx] in root.pairs-model : Rectangle {
+                            height: 40px;
+                            background: Math.mod(idx, 2) == 0 ? Theme.surface : Theme.bg;
+                            border-width: 1px;
+                            border-color: Theme.border;
+
+                            HorizontalLayout {
+                                padding-left: 10px;
+                                padding-right: 10px;
+                                spacing: 8px;
+
+                                Text {
+                                    width: 150px;
+                                    text: item.detector-type;
+                                    color: Theme.accent;
+                                    font-size: 12px;
+                                    font-weight: 600;
+                                    overflow: elide;
+                                    vertical-alignment: center;
+                                }
+                                Text {
+                                    horizontal-stretch: 1;
+                                    text: root.privacy-mode ? "••••••••" : item.original;
+                                    color: Theme.text;
+                                    font-size: 12px;
+                                    overflow: elide;
+                                    vertical-alignment: center;
+                                }
+                                Text {
+                                    horizontal-stretch: 1;
+                                    text: item.omitted ? "= (Ignorado)" : item.pseudonym;
+                                    color: item.omitted ? Theme.warning : Theme.success;
+                                    font-size: 12px;
+                                    overflow: elide;
+                                    vertical-alignment: center;
+                                }
+                                HorizontalLayout {
+                                    width: 170px;
+                                    spacing: 6px;
+                                    alignment: end;
+
+                                    Button {
+                                        text: item.omitted ? "Proteger" : "Omitir";
+                                        clicked => { root.toggle-omit-pair(item.original); }
+                                    }
+                                    Button {
+                                        text: "✕";
+                                        clicked => { root.delete-pair(item.original); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // -----------------------------------------------------------------
+            // TAB 2: BÓVEDAS
+            // -----------------------------------------------------------------
+            if root.active-tab == 2 : VerticalLayout {
+                padding: 12px;
+                spacing: 10px;
+
+                // Create Vault Bar
+                Rectangle {
+                    height: 52px;
+                    background: Theme.surface;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    border-radius: Theme.radius;
+
+                    HorizontalLayout {
+                        padding: 8px;
+                        spacing: 8px;
+
+                        LineEdit {
+                            horizontal-stretch: 1;
+                            placeholder-text: "Nombre de nueva bóveda (ej. proyecto.lexi)...";
+                            text <=> root.new-vault-name;
+                        }
+                        LineEdit {
+                            horizontal-stretch: 1;
+                            placeholder-text: "Contraseña maestra obligatoria...";
+                            input-type: InputType.password;
+                            text <=> root.new-vault-password;
+                        }
+                        Button {
+                            text: "+ Crear bóveda";
+                            primary: true;
+                            enabled: !root.busy;
+                            clicked => {
+                                root.create-vault-clicked(root.new-vault-name, root.new-vault-password);
+                            }
+                        }
+                    }
+                }
+
+                // Vaults ListView
+                Rectangle {
+                    vertical-stretch: 1;
+                    background: Theme.surface;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    border-radius: Theme.radius;
+
+                    ListView {
+                        width: 100%;
+                        height: 100%;
+
+                        for vault[idx] in root.vaults-model : Rectangle {
+                            height: 54px;
+                            background: vault.name == root.active-vault-name ? Theme.accent-soft : (Math.mod(idx, 2) == 0 ? Theme.surface : Theme.bg);
+                            border-width: 1px;
+                            border-color: Theme.border;
+
+                            HorizontalLayout {
+                                padding-left: 12px;
+                                padding-right: 12px;
+                                spacing: 10px;
+                                alignment: space-between;
+
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    alignment: center;
+                                    spacing: 2px;
+
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        Text {
+                                            text: (vault.encrypted ? "🔐 " : "📄 ") + vault.name;
+                                            color: Theme.text;
+                                            font-size: 13px;
+                                            font-weight: 700;
+                                        }
+                                        Text {
+                                            text: vault.size + (vault.has-backup ? " • .bak" : "");
+                                            color: Theme.muted;
+                                            font-size: 11px;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                    Text {
+                                        text: vault.path;
+                                        color: Theme.muted;
+                                        font-size: 11px;
+                                        overflow: elide;
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    alignment: end;
+
+                                    Button {
+                                        text: vault.name == root.active-vault-name ? "Activa" : "Seleccionar";
+                                        primary: vault.name == root.active-vault-name;
+                                        clicked => { root.select-vault-clicked(vault.name); }
+                                    }
+                                    Button {
+                                        text: "🔑 Contraseña";
+                                        clicked => {
+                                            root.open-password-modal(vault.name, true, vault.encrypted);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // -----------------------------------------------------------------
+            // TAB 3: MONITOR DE PORTAPAPELES
+            // -----------------------------------------------------------------
+            if root.active-tab == 3 : VerticalLayout {
+                padding: 12px;
+                spacing: 10px;
+
+                Rectangle {
+                    height: 44px;
+                    background: Theme.surface;
+                    border-width: 1px;
+                    border-color: root.watch-running ? Theme.success : Theme.border;
+                    border-radius: Theme.radius;
+
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        alignment: space-between;
+
+                        Text {
+                            text: root.watch-running
+                                ? ("🟢 Monitor activo — Dirección: " + (root.watch-direction == 0 ? "Original ➔ Protegido" : "Protegido ➔ Original"))
+                                : "⚪ Monitor detenido — Pulsa 'Iniciar monitor' para vigilar el portapapeles";
+                            color: root.watch-running ? Theme.success : Theme.muted;
+                            font-size: 13px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                Rectangle {
+                    vertical-stretch: 1;
+                    background: Theme.surface;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    border-radius: Theme.radius;
+
+                    ListView {
+                        width: 100%;
+                        height: 100%;
+
+                        for entry[idx] in root.watch-history : Rectangle {
+                            height: 44px;
+                            background: Math.mod(idx, 2) == 0 ? Theme.surface : Theme.bg;
+                            border-width: 1px;
+                            border-color: Theme.border;
+
+                            HorizontalLayout {
+                                padding-left: 12px;
+                                padding-right: 12px;
+                                spacing: 10px;
+
+                                Text {
+                                    width: 72px;
+                                    text: entry.timestamp;
+                                    color: Theme.muted;
+                                    font-size: 12px;
+                                    vertical-alignment: center;
+                                }
+                                Text {
+                                    width: 145px;
+                                    text: entry.direction;
+                                    color: Theme.accent;
+                                    font-size: 12px;
+                                    font-weight: 600;
+                                    vertical-alignment: center;
+                                }
+                                Text {
+                                    horizontal-stretch: 1;
+                                    text: root.privacy-mode ? "•••••••• (oculto por privacidad)" : entry.preview;
+                                    color: Theme.text;
+                                    font-size: 12px;
+                                    overflow: elide;
+                                    vertical-alignment: center;
+                                }
+                                Text {
+                                    width: 90px;
+                                    text: entry.replacements + " cambios";
+                                    color: Theme.success;
+                                    font-size: 12px;
+                                    horizontal-alignment: right;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // -----------------------------------------------------------------
+            // TAB 4: AJUSTES
+            // -----------------------------------------------------------------
+            if root.active-tab == 4 : VerticalLayout {
+                padding: 16px;
+                spacing: 14px;
+                alignment: start;
+
+                Rectangle {
+                    background: Theme.surface;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    border-radius: Theme.radius;
+
+                    VerticalLayout {
+                        padding: 16px;
+                        spacing: 12px;
+
+                        Text {
+                            text: "Preferencias generales";
+                            color: Theme.text;
+                            font-size: 15px;
+                            font-weight: 700;
+                        }
+
+                        HorizontalLayout {
+                            spacing: 12px;
+                            Text {
+                                width: 180px;
+                                text: "Idioma de interfaz:";
+                                color: Theme.text;
+                                font-size: 13px;
+                                vertical-alignment: center;
+                            }
+                            ComboBox {
+                                width: 140px;
+                                model: root.language-options;
+                                current-index <=> root.language-index;
+                                selected(val) => { root.language-changed(val); }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 12px;
+                            Text {
+                                width: 180px;
+                                text: "Archivo de configuración:";
+                                color: Theme.text;
+                                font-size: 13px;
+                                vertical-alignment: center;
+                            }
+                            LineEdit {
+                                horizontal-stretch: 1;
+                                read-only: true;
+                                text: root.config-path;
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 10px;
+                            alignment: start;
+
+                            Button {
+                                text: "Guardar configuración";
+                                primary: true;
+                                clicked => { root.save-settings-clicked(); }
+                            }
+                            Button {
+                                text: "Restablecer por defecto";
+                                clicked => { root.reset-settings-clicked(); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // =====================================================================
+        // STATUS FOOTER BAR
+        // =====================================================================
+        Rectangle {
+            height: 28px;
+            background: Theme.bar;
+            border-width: 1px;
+            border-color: Theme.border;
+
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                alignment: space-between;
+
+                Text {
+                    text: (root.busy ? "⏳ " : "") + root.status-message;
+                    color: root.status-is-error ? Theme.danger : Theme.muted;
+                    font-size: 12px;
+                    overflow: elide;
+                    vertical-alignment: center;
+                }
+
+                Text {
+                    text: "LexiShield v3.1.0 • Native Slint UI";
+                    color: Theme.muted;
+                    font-size: 11px;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+
+    // =========================================================================
+    // CONTEXTUAL HELP OVERLAY (❔) + MADE WITH SLINT ATTRIBUTION
+    // =========================================================================
+    if root.show-help : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #00000099;
+
+        TouchArea {
+            clicked => { root.show-help = false; }
+        }
+
+        Rectangle {
+            width: 560px;
+            height: 360px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            background: Theme.surface;
+            border-width: 1px;
+            border-color: Theme.accent;
+            border-radius: Theme.radius;
+
+            TouchArea {}
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: "❔ " + root.help-title;
+                        color: Theme.accent;
+                        font-size: 16px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                    Button {
+                        text: "Cerrar";
+                        clicked => { root.show-help = false; }
+                    }
+                }
+
+                Rectangle { height: 1px; background: Theme.border; }
+
+                Text {
+                    vertical-stretch: 1;
+                    text: root.help-body;
+                    color: Theme.text;
+                    font-size: 13px;
+                    wrap: word-wrap;
+                }
+
+                // Mandatory Royalty-Free Slint License Attribution Banner
+                Rectangle {
+                    height: 54px;
+                    background: Theme.bar;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    border-radius: Theme.radius-sm;
+
+                    VerticalLayout {
+                        padding: 8px;
+                        alignment: center;
+                        spacing: 2px;
+
+                        Text {
+                            text: "Made with Slint (Royalty-Free License Attribution)";
+                            color: Theme.accent;
+                            font-size: 12px;
+                            font-weight: 700;
+                        }
+                        Text {
+                            text: "Interfaz nativa impulsada por Slint UI Toolkit (https://slint.dev) • Motor LexiShield (MIT OR Apache-2.0).";
+                            color: Theme.muted;
+                            font-size: 11px;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // =========================================================================
+    // VAULT PASSWORD MODAL (🔑)
+    // =========================================================================
+    if root.show-password-modal : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #00000099;
+
+        TouchArea {
+            clicked => { root.show-password-modal = false; }
+        }
+
+        Rectangle {
+            width: 440px;
+            height: root.password-modal-require-current ? 260px : 210px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            background: Theme.surface;
+            border-width: 1px;
+            border-color: Theme.accent;
+            border-radius: Theme.radius;
+
+            TouchArea {}
+
+            VerticalLayout {
+                padding: 18px;
+                spacing: 12px;
+
+                Text {
+                    text: root.password-modal-is-change
+                        ? ("🔑 Establecer / cambiar contraseña: " + root.password-modal-vault)
+                        : ("🔓 Desbloquear bóveda: " + root.password-modal-vault);
+                    color: Theme.text;
+                    font-size: 14px;
+                    font-weight: 700;
+                    overflow: elide;
+                }
+
+                if root.password-modal-require-current : LineEdit {
+                    placeholder-text: "Contraseña actual...";
+                    input-type: InputType.password;
+                    text <=> root.password-current-input;
+                }
+
+                LineEdit {
+                    placeholder-text: root.password-modal-is-change ? "Nueva contraseña maestra..." : "Contraseña maestra...";
+                    input-type: InputType.password;
+                    text <=> root.password-new-input;
+                    accepted => {
+                        root.submit-password-modal(
+                            root.password-modal-vault,
+                            root.password-current-input,
+                            root.password-new-input,
+                            root.password-modal-is-change
+                        );
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: end;
+
+                    Button {
+                        text: "Cancelar";
+                        clicked => {
+                            root.show-password-modal = false;
+                            root.password-current-input = "";
+                            root.password-new-input = "";
+                        }
+                    }
+                    Button {
+                        text: root.password-modal-is-change ? "Guardar contraseña" : "Desbloquear";
+                        primary: true;
+                        clicked => {
+                            root.submit-password-modal(
+                                root.password-modal-vault,
+                                root.password-current-input,
+                                root.password-new-input,
+                                root.password-modal-is-change
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -64,7 +64,21 @@ flowchart TD
 
 ## Interfaz gráfica de usuario (LexiShield GUI)
 
-Además de la potente herramienta de consola, LexiShield incluye una aplicación de escritorio nativa multiplataforma (Linux, Windows, macOS) desarrollada con **Tauri v2**, **Svelte 4** y **TailwindCSS**, diseñada para proporcionar la máxima ergonomía, velocidad visual y seguridad local.
+Además de la potente herramienta de consola, LexiShield mantiene **tres interfaces gráficas independientes en paralelo** compartiendo el mismo motor Rust (`lexishield`) y los mismos catálogos multiidioma (`ui/src/locales/*.json`):
+
+```mermaid
+flowchart TD
+    Core["lexishield (Motor Rust + CLI)"] --> Tauri["src-tauri/ (Tauri v2 + Svelte 4)"]
+    Core --> Egui["src-egui/ (eframe / egui — Rust puro)"]
+    Core --> Slint["src-slint/ (Slint — Escritorio + Android)"]
+    i18n["ui/src/locales/*.json"] -.-> Tauri
+    i18n -.-> Egui
+    i18n -.-> Slint
+```
+
+* **`src-tauri/` (Principal — Tauri v2 + Svelte 4 + TailwindCSS):** Aplicación de escritorio completa con editor enriquecido, badges interactivos y *Privacy Blur* CSS.
+* **`src-egui/` (Alternativa ultraligera — `eframe / egui`):** 100% Rust puro sin WebView (MIT/Apache-2.0), tabla virtualizada `TableBuilder`, modo oscuro/claro, ayuda contextual `❔` y compilación directa con `cargo build --manifest-path src-egui/Cargo.toml --release` (o en `dev-forge`).
+* **`src-slint/` (Alternativa nativa + móvil — `Slint`):** Interfaz declarativa Fluent/Material sin WebView con atribución *Royalty-Free* en Ayuda, soporte de escritorio (`cargo build --manifest-path src-slint/Cargo.toml --release`) y feature `mobile` preparada para compilar en **Android** desde `dev-forge` Linux.
 
 ### Flujo de interacción en la GUI
 
