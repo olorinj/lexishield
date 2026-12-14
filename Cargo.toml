@@ -1,6 +1,6 @@
 [package]
 name = "lexishield"
-version = "3.0.1"
+version = "3.1.0"
 edition = "2024"
 authors = ["Julio C. Semper"]
 description = "Motor de anonimización y protección semántica de alto rendimiento para consultas de IA y sanitización de datos"
@@ -39,6 +39,7 @@ zip = { version = "2.2", default-features = false, features = ["deflate"] }
 tar = "0.4"
 bzip2 = { version = "0.4", features = ["static"] }
 shellexpand = "3.1.2"
+zeroize = "1.8"
 
 [features]
 default = [

@@ -5,6 +5,7 @@
 //! - Cifrado autenticado de datos (AEAD) con ChaCha20-Poly1305.
 //! - Detección automática y compatibilidad bidireccional con archivos JSON planos.
 
+use crate::config::{set_restrictive_dir_permissions, set_restrictive_file_permissions};
 use crate::models::{Mapping, ObfuscationError};
 use argon2::Argon2;
 use chacha20poly1305::ChaCha20Poly1305;
@@ -12,6 +13,7 @@ use chacha20poly1305::aead::{Aead, KeyInit, Nonce};
 use rand::RngCore;
 use std::fs;
 use std::path::{Path, PathBuf};
+use zeroize::Zeroizing;
 
 /// Magic bytes que identifican un archivo de mapeos cifrado de LexiShield versión 1.
 pub const VAULT_MAGIC_V1: &[u8; 5] = b"LEXI\x01";
@@ -20,11 +22,12 @@ const NONCE_LEN: usize = 12;
 const MIN_VAULT_LEN: usize = VAULT_MAGIC_V1.len() + SALT_LEN + NONCE_LEN + 16; // 16 bytes mínimo de tag Poly1305
 
 /// Deriva una clave de 32 bytes a partir de una contraseña y una sal utilizando Argon2.
-fn derive_key(password: &str, salt: &[u8]) -> Result<[u8; 32], ObfuscationError> {
-    let mut key = [0u8; 32];
+/// La clave devuelta queda envuelta en `Zeroizing` para borrado seguro al salir de ámbito.
+fn derive_key(password: &str, salt: &[u8]) -> Result<Zeroizing<[u8; 32]>, ObfuscationError> {
+    let mut key = Zeroizing::new([0u8; 32]);
     let argon2 = Argon2::default();
     argon2
-        .hash_password_into(password.as_bytes(), salt, &mut key)
+        .hash_password_into(password.as_bytes(), salt, key.as_mut())
         .map_err(|e| {
             ObfuscationError::CryptoError(format!("Error en derivación de clave Argon2: {e}"))
         })?;
@@ -44,7 +47,7 @@ pub fn encrypt_mappings(mappings: &[Mapping], password: &str) -> Result<Vec<u8>,
         ));
     }
 
-    let json_bytes = serde_json::to_vec(mappings)?;
+    let json_bytes = Zeroizing::new(serde_json::to_vec(mappings)?);
     log::debug!(
         "Cifrando {} mapeos con ChaCha20-Poly1305 (Payload serializado: {} bytes)...",
         mappings.len(),
@@ -58,11 +61,11 @@ pub fn encrypt_mappings(mappings: &[Mapping], password: &str) -> Result<Vec<u8>,
     rng.fill_bytes(&mut nonce_bytes);
 
     let key = derive_key(password, &salt)?;
-    let cipher = ChaCha20Poly1305::new_from_slice(&key)
+    let cipher = ChaCha20Poly1305::new_from_slice(key.as_ref())
         .map_err(|e| ObfuscationError::CryptoError(format!("Error inicializando cifrador: {e}")))?;
     let nonce = Nonce::<ChaCha20Poly1305>::from_slice(&nonce_bytes);
 
-    let ciphertext = cipher.encrypt(nonce, json_bytes.as_ref()).map_err(|e| {
+    let ciphertext = cipher.encrypt(nonce, json_bytes.as_slice()).map_err(|e| {
         ObfuscationError::CryptoError(format!("Error durante el cifrado AEAD: {e}"))
     })?;
 
@@ -96,7 +99,7 @@ pub fn encrypt_bytes(data: &[u8], password: &str) -> Result<Vec<u8>, Obfuscation
     rng.fill_bytes(&mut nonce_bytes);
 
     let key = derive_key(password, &salt)?;
-    let cipher = ChaCha20Poly1305::new_from_slice(&key)
+    let cipher = ChaCha20Poly1305::new_from_slice(key.as_ref())
         .map_err(|e| ObfuscationError::CryptoError(format!("Error inicializando cifrador: {e}")))?;
     let nonce = Nonce::<ChaCha20Poly1305>::from_slice(&nonce_bytes);
 
@@ -137,7 +140,7 @@ pub fn decrypt_bytes(data: &[u8], password: &str) -> Result<Vec<u8>, Obfuscation
     let ciphertext = &data[cipher_start..];
 
     let key = derive_key(password, salt)?;
-    let cipher = ChaCha20Poly1305::new_from_slice(&key).map_err(|e| {
+    let cipher = ChaCha20Poly1305::new_from_slice(key.as_ref()).map_err(|e| {
         ObfuscationError::CryptoError(format!("Error inicializando descifrador: {e}"))
     })?;
     let nonce = Nonce::<ChaCha20Poly1305>::from_slice(nonce_bytes);
@@ -151,8 +154,8 @@ pub fn decrypt_bytes(data: &[u8], password: &str) -> Result<Vec<u8>, Obfuscation
 
 /// Descifra un binario de caja fuerte empaquetada y devuelve la lista de mapeos.
 pub fn decrypt_mappings(data: &[u8], password: &str) -> Result<Vec<Mapping>, ObfuscationError> {
-    let decrypted_bytes = decrypt_bytes(data, password)?;
-    let mut mappings: Vec<Mapping> = serde_json::from_slice(&decrypted_bytes)?;
+    let decrypted_bytes = Zeroizing::new(decrypt_bytes(data, password)?);
+    let mut mappings: Vec<Mapping> = serde_json::from_slice(decrypted_bytes.as_slice())?;
     for m in &mut mappings {
         m.detector_type = m.detector_type.normalize();
     }
@@ -227,6 +230,7 @@ pub fn save_mappings_auto(
                 e
             );
         } else {
+            set_restrictive_file_permissions(&bak_path);
             log::debug!(
                 "Copia de seguridad previa (.bak) actualizada en {}",
                 bak_path.display()
@@ -235,25 +239,31 @@ pub fn save_mappings_auto(
     }
 
     // 2. Preparar los datos a escribir
-    let data_to_write = if let Some(pwd) = password {
+    let data_to_write = Zeroizing::new(if let Some(pwd) = password {
         encrypt_mappings(&normalized_mappings, pwd)?
     } else {
         serde_json::to_string_pretty(&normalized_mappings)?.into_bytes()
-    };
+    });
 
     // 3. Escritura atómica a través de archivo temporal en el mismo directorio
     let tmp_path = PathBuf::from(format!("{}.tmp.{}", path.display(), std::process::id()));
     if let Some(parent) = path.parent() {
+        let existed = parent.exists();
         fs::create_dir_all(parent).map_err(ObfuscationError::IoError)?;
+        if !existed {
+            set_restrictive_dir_permissions(parent);
+        }
     }
 
-    fs::write(&tmp_path, &data_to_write).map_err(ObfuscationError::IoError)?;
+    fs::write(&tmp_path, data_to_write.as_slice()).map_err(ObfuscationError::IoError)?;
+    set_restrictive_file_permissions(&tmp_path);
 
     // Reemplazo atómico
     fs::rename(&tmp_path, path).map_err(|e| {
         let _ = fs::remove_file(&tmp_path);
         ObfuscationError::IoError(e)
     })?;
+    set_restrictive_file_permissions(path);
 
     Ok(())
 }

@@ -5,6 +5,29 @@ Todos los cambios notables de este proyecto se documentarán en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.1.0] - 2026-12-14
+
+### Seguridad (OWASP Top 10:2025)
+- **Prevención de Path Traversal en bóvedas (`A01:2025`, `src/vault.rs`):** Nueva validación `resolve_vault_path` que rechaza separadores de ruta (`/`, `\`), `..`, nombres ocultos, caracteres de control y rutas absolutas en todas las operaciones de bóveda, con tests de regresión.
+- **CSP estricto y aislamiento WebView (`A02:2025`, `src-tauri/tauri.conf.json`):** Activada política Content Security Policy explícita y deshabilitada la exposición global `withGlobalTauri: false`.
+- **Permisos restrictivos Unix `0700`/`0600` (`A02:2025`, `src/config.rs`, `src/crypto.rs`, `src/backup.rs`):** Aplicados permisos `0700` al directorio `~/.lexishield/` y `0600` a bóvedas `.lexi`, `.bak`, `.tmp`, `config.toml`, `rules.toml` y copias `.tar.bz2`, más límite anti-bomba de descompresión (512 MB) en `restore_backup_to_dir`.
+- **Zeroización en memoria (`A04:2025`, `Cargo.toml`, `src/crypto.rs`):** Integrado el crate `zeroize` (`Zeroizing<T>`) para borrado seguro de claves derivadas Argon2id y buffers JSON descifrados al salir de ámbito.
+- **Eliminación de fugas de PII (`A04:2025` / `A09:2025`, `src/clipboard.rs`, `src-tauri/src/main.rs`):** Eliminado el paso de texto sensible por argumentos CLI a `qdbus`/`qdbus6` (visible en `/proc`) y redactado el valor `original` en los registros `log::info!` de `update_mapping_pair`.
+
+### Rendimiento (Motor Rust)
+- **Compilación única de `CompiledReplacer` (`O(N × M)` → `O(N)`):** `XmlAdapter`, `JsonAdapter`, `IdocAdapter` y `OfficeAdapter` compilan ahora el autómata Aho-Corasick una sola vez por documento/archivo en lugar de recompilarlo por cada nodo u hoja.
+- **Pipeline Office/ZIP optimizado (`src/format_adapters/office_adapter.rs`, `src-tauri/src/main.rs`):** Nueva inspección `inspect_zip_resources_from_path` sin cargar el fichero completo en RAM, copia directa `raw_copy_file` para entradas multimedia no-XML (imágenes/fuentes) y vía rápida `rpr1 == rpr2` en consolidación de runs Word.
+- **Parseo JSON en una sola pasada (`src/format_adapters/json_adapter.rs`, `src/engine/mod.rs`):** Eliminado el doble parseo JSON y las asignaciones `to_lowercase()` por hoja mediante `eq_ignore_ascii_case`.
+- **Escaneo de directorios $O(1)$ (`src-tauri/src/main.rs`):** Sustituido `get_mappings().len()` por `MappingManager::count()` y `clone()+clear()` por `std::mem::take`.
+
+### Mejorado (UI/UX y Tauri/Svelte)
+- **IPC asíncrono y guardado en lote (`src-tauri/src/main.rs`, `ui/src/App.svelte`):** Convertidos `obfuscate_content`, `deobfuscate_content` y `scan_content` a `async fn` + `spawn_blocking`, y añadido `batch_update_mapping_pairs` para eliminar el bucle N+1 de escrituras en disco al omitir/reactivar múltiples pares.
+- **Modularización y ergonomía Svelte (`ui/src/lib/`):** Extraídos `editorMetrics.js` (`TextEncoder` y gutter cacheados), `ConfirmModal.svelte` y `GlobalToast.svelte`, eliminando el 100% de llamadas bloqueantes `alert()` y `confirm()`.
+- **Fugas, accesibilidad y ventana (`ui/src/App.svelte`, `src-tauri/src/main.rs`):** Corregida fuga del listener `scan-progress` en `onDestroy`, throttle de 2 s en `mousemove`, soporte de teclado/ARIA (`tabindex`, `role="button"`, `aria-sort`) en overlays y cabeceras ordenables, clamping dinámico de altura de ventana al monitor actual y localización dinámica del menú del tray (`update_tray_labels`).
+
+### Documentación
+- Sincronizados `README.md`, `docs/architecture.md`, `docs/specs.md`, `docs/contributing.md` y `CHANGELOG.md` (enlaces relativos, corrección de erratas y eliminación de cabeceras duplicadas).
+
 ## [3.0.1] - 2026-12-13
 
 ### Añadido
@@ -130,7 +153,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 - **💾 Estandarización de Etiquetas de Respaldo en Bóvedas**:
   - Botones unificados a **Backup LexiShield** y **Restaurar LexiShield** tanto en barras secundarias como en modales de confirmación para eliminar ambigüedades con archivos `.bak` sueltos.
 - **📐 Estandarización de Escala y Contenedores de Iconos (5 Niveles Unificados)**:
-  - Normalización geométrica de todos los iconos de la interfaz en [ui/src/App.svelte](file:///home/olorinj/DEV/rust/lexishield/ui/src/App.svelte) para eliminar discrepancias de tamaño entre sistemas operativos:
+  - Normalización geométrica de todos los iconos de la interfaz en [ui/src/App.svelte](ui/src/App.svelte) para eliminar discrepancias de tamaño entre sistemas operativos:
     - *Nivel 1 (Botones de acción cuadrados)*: Normalizados a `w-8 h-8 rounded-xl text-sm flex items-center justify-center` (cabecera general, Transformación, puente direccional, cierres de modales).
     - *Nivel 2 (Banners informativos y consejos)*: Tipos e iconos alineados uniformemente a `text-base shrink-0`.
     - *Nivel 3 (Cápsulas de cabecera de modales)*: Tarjetas distintivas unificadas a `w-10 h-10 rounded-xl text-xl flex items-center justify-center`.
@@ -144,10 +167,6 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 ### Corregido
 - **🛡️ Preservación de Edición en Paneles de Transformación**:
   - Corrección de la reactividad que desmontaba el elemento `<textarea>` al pulsar la primera tecla si las etiquetas de tokens estaban activadas, garantizando ahora escritura y pegado estables sin pérdida de foco.
-- **🙈 Cobertura Universal del Modo Privacidad (*Privacy Blur*)**:
-  - Aplicado desenfoque condicional a los valores originales confidenciales en la tabla de la pestaña **Pares de Tokens**.
-
-### Corregido
 - **🙈 Cobertura Universal del Modo Privacidad (*Privacy Blur*)**:
   - Aplicado desenfoque condicional a los valores originales confidenciales en la tabla de la pestaña **Pares de Tokens**.
   - Desenfoque aplicado al campo de texto original en el modal **Añadir Par**.
@@ -169,7 +188,7 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
   - Protección de claves y máscaras técnicas hexadecimales (`keywords`, `targetLogonId`, `subjectLogonId`, `eventId`, etc.) condicionada al contexto del árbol JSON o formato de flag (`0x...`).
   - Garantiza que campos `keywords` en JSONs arbitrarios de negocio o marketing continúen siendo escaneados y ofuscados sin omisiones indebidas.
 - **🔄 Versionado Dinámico Basado en Ramas Git**:
-  - Sincronización automática de versiones en compilaciones locales ([`compilar.sh`](file:///home/olorinj/DEV/rust/lexishield/compilar.sh) y [`compilar.ps1`](file:///home/olorinj/DEV/rust/lexishield/compilar.ps1)) asociadas al nombre de la rama activa (ej. `v2.0.1`).
+  - Sincronización automática de versiones en compilaciones locales ([`compilar.sh`](compilar.sh) y [`compilar.ps1`](compilar.ps1)) asociadas al nombre de la rama activa (ej. `v2.0.1`).
 - **🔄 Flujo Bidireccional y Paneles Interactivos en Studio (`Desofuscado` y `Ofuscado`)**:
   - Paneles renombrados a **Desofuscado** (texto en claro / original) y **Ofuscado** (texto protegido / seudónimos), ambos con capacidad de edición directa y telemetría en tiempo real.
   - Restricción y activación inteligente de acciones: pegar o escribir en *Desofuscado* habilita exclusivamente el modo **Ofuscar** (`Desofuscado ➔ Ofuscado`); pegar o escribir en *Ofuscado* habilita exclusivamente el modo **Desofuscar** (`Ofuscado ➔ Desofuscado`).
@@ -228,17 +247,17 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
   - Soporte completo de Modo Claro y Modo Oscuro con paleta de alto contraste.
   - Indicadores visuales y accesibilidad W3C en componentes y modales (0 advertencias en compilación).
   - Registro de iconos nativos en Linux (Wayland y X11 vía `app_id`), Windows y macOS.
-- **🚀 Publicación Asistida Multiplataforma**: Scripts [`publicar_version.sh`](file:///home/olorinj/DEV/rust/lexishield/publicar_version.sh) y [`publicar_version.ps1`](file:///home/olorinj/DEV/rust/lexishield/publicar_version.ps1) con menú `--help`, modo simulación `--dry-run`, validaciones de Git y confirmación interactiva.
+- **🚀 Publicación Asistida Multiplataforma**: Scripts [`publicar_version.sh`](publicar_version.sh) y [`publicar_version.ps1`](publicar_version.ps1) con menú `--help`, modo simulación `--dry-run`, validaciones de Git y confirmación interactiva.
 
 ### Mejorado
 - **📦 Distribución CI/CD en GitHub Releases**:
   - El flujo de GitHub Actions compila y adjunta a la vez tanto los paquetes de la GUI (`.msi`, `.deb`, `.rpm`, `.dmg`) como los binarios de consola CLI independientes (`lexishield-windows-amd64.exe`, `lexishield-linux-amd64`, `lexishield-darwin-arm64/amd64`).
 - **🔗 Portabilidad de Compilación (bzip2 Estático)**: Activada la característica `static` en la dependencia `bzip2` de `Cargo.toml`, garantizando enlace estático en C sin depender de `libbz2` dinámico en el sistema host.
-- **🧹 Higiene del Repositorio y Exclusiones**: Ampliado [`.gitignore`](file:///home/olorinj/DEV/rust/lexishield/.gitignore) con exclusiones preventivas para artefactos de frontend (`ui/dist/`), temporales de editores (`*.bak`, `*.tmp`), metadatos de SO y bóvedas de prueba.
+- **🧹 Higiene del Repositorio y Exclusiones**: Ampliado [`.gitignore`](.gitignore) con exclusiones preventivas para artefactos de frontend (`ui/dist/`), temporales de editores (`*.bak`, `*.tmp`), metadatos de SO y bóvedas de prueba.
 
 ### Arreglado
 - **Colisión de Recursos en Windows (MSVC)**: Resuelto el error `CVTRES : fatal error CVT1100: duplicate resource` en `link.exe` mediante la desconexión selectiva de `winres` (`DISABLE_WINRES` / `SKIP_WIN_RESOURCE`) durante las compilaciones de Tauri.
-- **Aislamiento en Vagrant**: Optimizado [`compilar.sh`](file:///home/olorinj/DEV/rust/lexishield/compilar.sh) para aislar la compilación de frontend en `/tmp`, evitando cuellos de botella de I/O en carpetas compartidas `vboxsf`.
+- **Aislamiento en Vagrant**: Optimizado [`compilar.sh`](compilar.sh) para aislar la compilación de frontend en `/tmp`, evitando cuellos de botella de I/O en carpetas compartidas `vboxsf`.
 
 ## [2.0.0-alpha.2] - 2026-10-05
 *Hito de motor documental Office OpenXML y consolidación de infraestructura.*

@@ -1,10 +1,10 @@
 //! Módulo de gestión y administración de archivos de bóvedas .lexi.
 
-use crate::config::get_user_config_dir;
+use crate::config::{get_user_config_dir, set_restrictive_file_permissions};
 use crate::crypto::{is_encrypted_vault, load_mappings_auto, save_mappings_auto};
 use crate::models::{ObfuscationError, VaultFileInfo};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 /// Formatea un tamaño en bytes a una representación legible (B, KB, MB).
 #[allow(clippy::cast_precision_loss)]
@@ -19,6 +19,48 @@ fn format_size(bytes: u64) -> String {
     } else {
         format!("{bytes} B")
     }
+}
+
+/// Valida y resuelve de forma segura la ruta de una bóveda dentro de `config_dir`.
+/// Rechaza separadores de ruta, `..`, caracteres de control, nombres vacíos o rutas absolutas (A01:2025).
+pub fn resolve_vault_path(config_dir: &Path, name: &str) -> Result<PathBuf, ObfuscationError> {
+    let trimmed = name.trim();
+    if trimmed.is_empty()
+        || trimmed == "."
+        || trimmed.starts_with('.')
+        || trimmed.contains('\0')
+        || trimmed.contains('\n')
+        || trimmed.contains('\r')
+        || trimmed.contains('/')
+        || trimmed.contains('\\')
+        || trimmed.contains("..")
+    {
+        return Err(ObfuscationError::ConfigError(
+            "Nombre de bóveda inválido: no se permiten rutas ni caracteres de recorrido."
+                .to_string(),
+        ));
+    }
+
+    let clean_name = normalize_vault_name(trimmed);
+    let candidate = Path::new(&clean_name);
+    let mut components = candidate.components();
+    match (components.next(), components.next()) {
+        (Some(Component::Normal(_)), None) => {}
+        _ => {
+            return Err(ObfuscationError::ConfigError(
+                "Nombre de bóveda inválido: debe ser un nombre de fichero simple.".to_string(),
+            ));
+        }
+    }
+
+    let resolved = config_dir.join(&clean_name);
+    if resolved.parent() != Some(config_dir) {
+        return Err(ObfuscationError::ConfigError(
+            "Acceso denegado: la bóveda debe residir dentro del directorio de configuración."
+                .to_string(),
+        ));
+    }
+    Ok(resolved)
 }
 
 /// Normaliza el nombre de una bóveda asegurando la extensión .lexi.
@@ -115,9 +157,12 @@ pub fn create_vault(name: &str, password: Option<&str>) -> Result<PathBuf, Obfus
         }
     };
 
-    let clean_name = normalize_vault_name(name);
     let config_dir = get_user_config_dir()?;
-    let target_path = config_dir.join(&clean_name);
+    let target_path = resolve_vault_path(&config_dir, name)?;
+    let clean_name = target_path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or(name);
 
     if target_path.exists() {
         return Err(ObfuscationError::ConfigError(format!(
@@ -132,12 +177,17 @@ pub fn create_vault(name: &str, password: Option<&str>) -> Result<PathBuf, Obfus
 
 /// Renombra una bóveda existente.
 pub fn rename_vault(old_name: &str, new_name: &str) -> Result<PathBuf, ObfuscationError> {
-    let clean_old = normalize_vault_name(old_name);
-    let clean_new = normalize_vault_name(new_name);
     let config_dir = get_user_config_dir()?;
-
-    let old_path = config_dir.join(&clean_old);
-    let new_path = config_dir.join(&clean_new);
+    let old_path = resolve_vault_path(&config_dir, old_name)?;
+    let new_path = resolve_vault_path(&config_dir, new_name)?;
+    let clean_old = old_path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or(old_name);
+    let clean_new = new_path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or(new_name);
 
     if !old_path.exists() {
         return Err(ObfuscationError::ConfigError(format!(
@@ -157,9 +207,12 @@ pub fn rename_vault(old_name: &str, new_name: &str) -> Result<PathBuf, Obfuscati
 
 /// Elimina permanentemente un archivo de bóveda.
 pub fn delete_vault(name: &str) -> Result<(), ObfuscationError> {
-    let clean_name = normalize_vault_name(name);
     let config_dir = get_user_config_dir()?;
-    let target_path = config_dir.join(&clean_name);
+    let target_path = resolve_vault_path(&config_dir, name)?;
+    let clean_name = target_path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or(name);
 
     if !target_path.exists() {
         return Err(ObfuscationError::ConfigError(format!(
@@ -173,9 +226,13 @@ pub fn delete_vault(name: &str) -> Result<(), ObfuscationError> {
 
 /// Exporta una bóveda copiando el archivo a una ruta de destino.
 pub fn export_vault(name: &str, dest_path: &Path) -> Result<(), ObfuscationError> {
-    let clean_name = normalize_vault_name(name);
     let config_dir = get_user_config_dir()?;
-    let src_path = config_dir.join(&clean_name);
+    let src_path = resolve_vault_path(&config_dir, name)?;
+    let clean_name = src_path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or(name)
+        .to_string();
 
     if !src_path.exists() {
         return Err(ObfuscationError::ConfigError(format!(
@@ -206,25 +263,30 @@ pub fn import_vault(
     }
 
     let config_dir = get_user_config_dir()?;
-    let vault_name = if let Some(n) = target_name {
-        normalize_vault_name(n)
+    let raw_name = if let Some(n) = target_name {
+        n.to_string()
     } else {
         src_path
             .file_name()
             .and_then(|f| f.to_str())
-            .map_or_else(|| "imported.lexi".to_string(), normalize_vault_name)
+            .unwrap_or("imported.lexi")
+            .to_string()
     };
 
-    let target_path = config_dir.join(&vault_name);
+    let target_path = resolve_vault_path(&config_dir, &raw_name)?;
     fs::copy(src_path, &target_path).map_err(ObfuscationError::IoError)?;
+    set_restrictive_file_permissions(&target_path);
     Ok(target_path)
 }
 
 /// Restaura una bóveda desde su última copia de seguridad automática (.bak).
 pub fn restore_vault_backup(name: &str) -> Result<PathBuf, ObfuscationError> {
     let config_dir = get_user_config_dir()?;
-    let vault_name = normalize_vault_name(name);
-    let target_path = config_dir.join(&vault_name);
+    let target_path = resolve_vault_path(&config_dir, name)?;
+    let vault_name = target_path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or(name);
     let bak_path = PathBuf::from(format!("{}.bak", target_path.display()));
 
     if !bak_path.exists() || !bak_path.is_file() {
@@ -235,6 +297,7 @@ pub fn restore_vault_backup(name: &str) -> Result<PathBuf, ObfuscationError> {
 
     // Copiar .bak sobre la bóveda principal
     fs::copy(&bak_path, &target_path).map_err(ObfuscationError::IoError)?;
+    set_restrictive_file_permissions(&target_path);
     log::info!(
         "Bóveda '{}' restaurada exitosamente desde su copia previa: {}",
         vault_name,
@@ -246,8 +309,7 @@ pub fn restore_vault_backup(name: &str) -> Result<PathBuf, ObfuscationError> {
 /// Comprueba si existe una copia de seguridad (.bak) para la bóveda indicada.
 pub fn has_vault_backup(name: &str) -> Result<bool, ObfuscationError> {
     let config_dir = get_user_config_dir()?;
-    let vault_name = normalize_vault_name(name);
-    let target_path = config_dir.join(&vault_name);
+    let target_path = resolve_vault_path(&config_dir, name)?;
     let bak_path = PathBuf::from(format!("{}.bak", target_path.display()));
     Ok(bak_path.exists() && bak_path.is_file())
 }
@@ -303,8 +365,7 @@ pub fn change_vault_password(
     new_password: &str,
 ) -> Result<PathBuf, ObfuscationError> {
     let config_dir = get_user_config_dir()?;
-    let vault_name = normalize_vault_name(name);
-    let target_path = config_dir.join(&vault_name);
+    let target_path = resolve_vault_path(&config_dir, name)?;
     change_vault_password_at_path(&target_path, current_password, new_password)
 }
 
@@ -376,5 +437,44 @@ mod tests {
 
         let _ = fs::remove_file(&vault_path);
         let _ = fs::remove_file(format!("{}.bak", vault_path.display()));
+    }
+
+    #[test]
+    fn test_resolve_vault_path_rejects_traversal() {
+        let base = Path::new("/tmp/fake_lexishield_dir");
+        for bad in [
+            "",
+            "   ",
+            "../evil",
+            "..\\evil",
+            "/etc/passwd",
+            "sub/dir.lexi",
+            "sub\\dir.lexi",
+            "bad\0name",
+            "bad\nname",
+            "..",
+            ".",
+        ] {
+            assert!(
+                resolve_vault_path(base, bad).is_err(),
+                "Expected traversal/invalid name '{bad}' to be rejected"
+            );
+        }
+
+        let ok = resolve_vault_path(base, "produccion").unwrap();
+        assert_eq!(ok, base.join("produccion.lexi"));
+        let ok2 = resolve_vault_path(base, "mi_boveda.lexi").unwrap();
+        assert_eq!(ok2, base.join("mi_boveda.lexi"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn test_saved_vault_has_0600_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+        let vault_path = unique_temp_vault("perms");
+        save_mappings_auto(&vault_path, &[], Some("secret123")).unwrap();
+        let mode = fs::metadata(&vault_path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600, "Vault file should be 0600 on Unix");
+        let _ = fs::remove_file(&vault_path);
     }
 }

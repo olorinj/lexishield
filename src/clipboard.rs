@@ -126,18 +126,7 @@ fn set_clipboard_text_linux_fallback(text: &str, arboard_err: &str) -> Result<()
         }
     }
 
-    // 2. KDE Klipper vía D-Bus (qdbus6 o qdbus)
-    for qdbus_bin in &["qdbus6", "qdbus"] {
-        if let Ok(status) = std::process::Command::new(qdbus_bin)
-            .args(["org.kde.klipper", "/klipper", "setClipboardContents", text])
-            .status()
-            && status.success()
-        {
-            return Ok(());
-        }
-    }
-
-    // 3. X11: xclip
+    // 2. X11: xclip (vía stdin; nunca pasar texto sensible por argumentos CLI como qdbus)
     if let Ok(mut child) = std::process::Command::new("xclip")
         .args(["-selection", "clipboard"])
         .stdin(std::process::Stdio::piped())

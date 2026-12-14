@@ -92,12 +92,13 @@ pub fn create_backup_from_dir(
         compressed_bz2
     };
 
-    // 4. Guardar archivo en disco
+    // 4. Guardar archivo en disco con permisos restrictivos 0600 en Unix
     if let Some(parent) = output_path.parent() {
         fs::create_dir_all(parent).map_err(ObfuscationError::IoError)?;
     }
 
     fs::write(output_path, final_data).map_err(ObfuscationError::IoError)?;
+    crate::config::set_restrictive_file_permissions(output_path);
     log::info!(
         "Copia de seguridad guardada con éxito en: {}",
         output_path.display()
@@ -115,6 +116,9 @@ pub fn create_backup(
     let config_dir = get_user_config_dir()?;
     create_backup_from_dir(&config_dir, output_path, password)
 }
+
+/// Límite máximo de bytes descomprimidos al restaurar un backup Bzip2 (512 MB).
+const MAX_BACKUP_DECOMPRESSED_BYTES: u64 = 512 * 1024 * 1024;
 
 /// Restaura una copia de seguridad Bzip2 (opcionalmente cifrada) sobre un directorio destino.
 pub fn restore_backup_to_dir(
@@ -151,20 +155,30 @@ pub fn restore_backup_to_dir(
         raw_bytes
     };
 
-    // 2. Descomprimir Bzip2
+    // 2. Descomprimir Bzip2 con límite máximo anti-bomba de descompresión (512 MB)
     log::info!("Descomprimiendo flujo Bzip2...");
-    let mut decoder = BzDecoder::new(Cursor::new(bz2_bytes));
+    let decoder = BzDecoder::new(Cursor::new(bz2_bytes));
     let mut decompressed_tar = Vec::new();
-    decoder.read_to_end(&mut decompressed_tar).map_err(|e| {
-        ObfuscationError::IoError(std::io::Error::new(
+    decoder
+        .take(MAX_BACKUP_DECOMPRESSED_BYTES + 1)
+        .read_to_end(&mut decompressed_tar)
+        .map_err(|e| {
+            ObfuscationError::IoError(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                format!("Error al descomprimir Bzip2: {e}"),
+            ))
+        })?;
+    if (decompressed_tar.len() as u64) > MAX_BACKUP_DECOMPRESSED_BYTES {
+        return Err(ObfuscationError::IoError(std::io::Error::new(
             std::io::ErrorKind::InvalidData,
-            format!("Error al descomprimir Bzip2: {e}"),
-        ))
-    })?;
+            "La copia de seguridad supera el límite máximo permitido tras descompresión (512 MB).",
+        )));
+    }
 
     // 3. Extraer el archivo Tar en el directorio de destino
     if !target_dir.exists() {
         fs::create_dir_all(target_dir).map_err(ObfuscationError::IoError)?;
+        crate::config::set_restrictive_dir_permissions(target_dir);
     }
 
     let mut archive = Archive::new(Cursor::new(decompressed_tar));
@@ -184,6 +198,7 @@ pub fn restore_backup_to_dir(
             entry
                 .unpack(&dest_file)
                 .map_err(ObfuscationError::IoError)?;
+            crate::config::set_restrictive_file_permissions(&dest_file);
             restored_count += 1;
             log::info!("Restaurado fichero: {}", dest_file.display());
         }

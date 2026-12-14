@@ -44,15 +44,42 @@ impl OfficeAdapter {
         }
     }
 
+    /// Calcula el tamaño descomprimido proyectado de un contenedor ZIP leyendo desde archivo
+    /// sin cargar el fichero completo en memoria RAM.
+    #[allow(clippy::cast_precision_loss)]
+    pub fn inspect_zip_resources_from_path(
+        path: &std::path::Path,
+    ) -> Result<ZipResourceMetrics, ObfuscationError> {
+        let file = std::fs::File::open(path).map_err(ObfuscationError::IoError)?;
+        let compressed_bytes = file.metadata().map_or(0, |m| m.len());
+        let archive = ZipArchive::new(file).map_err(|e| {
+            ObfuscationError::XmlError(format!("Error al inspeccionar contenedor ZIP: {e}"))
+        })?;
+        Ok(Self::evaluate_zip_archive_metrics(
+            archive,
+            compressed_bytes,
+        ))
+    }
+
     /// Calcula el tamaño descomprimido proyectado de un contenedor ZIP y evalúa si puede afectar a la memoria disponible del sistema.
     #[allow(clippy::cast_precision_loss)]
     pub fn inspect_zip_resources(bytes: &[u8]) -> Result<ZipResourceMetrics, ObfuscationError> {
         let compressed_bytes = bytes.len() as u64;
         let cursor = Cursor::new(bytes);
-        let mut archive = ZipArchive::new(cursor).map_err(|e| {
+        let archive = ZipArchive::new(cursor).map_err(|e| {
             ObfuscationError::XmlError(format!("Error al inspeccionar contenedor ZIP: {e}"))
         })?;
+        Ok(Self::evaluate_zip_archive_metrics(
+            archive,
+            compressed_bytes,
+        ))
+    }
 
+    #[allow(clippy::cast_precision_loss)]
+    fn evaluate_zip_archive_metrics<R: Read + std::io::Seek>(
+        mut archive: ZipArchive<R>,
+        compressed_bytes: u64,
+    ) -> ZipResourceMetrics {
         let mut uncompressed_bytes: u64 = 0;
         for i in 0..archive.len() {
             if let Ok(file) = archive.by_index_raw(i) {
@@ -78,13 +105,13 @@ impl OfficeAdapter {
             || uncompressed_bytes > 500 * 1024 * 1024
             || (uncompressed_bytes > 50 * 1024 * 1024 && compression_ratio > 100.0);
 
-        Ok(ZipResourceMetrics {
+        ZipResourceMetrics {
             compressed_bytes,
             uncompressed_bytes,
             compression_ratio,
             available_memory_bytes,
             requires_warning,
-        })
+        }
     }
 
     /// Obtiene una estimación de la memoria RAM disponible en el sistema sin dependencias pesadas.
@@ -219,6 +246,9 @@ impl OfficeAdapter {
             LazyLock::new(|| Regex::new(r"<w:rPr>\s*</w:rPr>").expect("Regex empty rpr inválida"));
         static WS_RE: LazyLock<Regex> =
             LazyLock::new(|| Regex::new(r"\s+").expect("Regex whitespace inválida"));
+        if rpr.is_empty() {
+            return String::new();
+        }
         let without_metadata = METADATA_RE.replace_all(rpr, "");
         let without_empty_rpr = EMPTY_RPR_RE.replace_all(&without_metadata, "");
         WS_RE
@@ -227,6 +257,9 @@ impl OfficeAdapter {
     }
 
     fn are_rpr_compatible(rpr1: &str, rpr2: &str, t2: &str) -> bool {
+        if rpr1 == rpr2 {
+            return true;
+        }
         let s1 = Self::strip_rpr_metadata(rpr1);
         let s2 = Self::strip_rpr_metadata(rpr2);
         if s1 == s2 {
@@ -417,11 +450,17 @@ impl OfficeAdapter {
             ));
         }
 
+        let replacer = crate::engine::replacer::CompiledReplacer::new_with_substring_keys(
+            replacement_map,
+            strict_word_boundaries,
+            substring_keys,
+        );
+
         let input_cursor = Cursor::new(input_bytes);
         let mut archive = ZipArchive::new(input_cursor)
             .map_err(|e| ObfuscationError::XmlError(format!("Error al descomprimir ZIP: {e}")))?;
 
-        let mut output_bytes = Vec::new();
+        let mut output_bytes = Vec::with_capacity(input_bytes.len());
         let mut total_replacements = 0;
 
         {
@@ -433,15 +472,16 @@ impl OfficeAdapter {
                     ObfuscationError::XmlError(format!("Error leyendo entrada ZIP: {e}"))
                 })?;
                 let file_name = file.name().to_string();
-                let options = SimpleFileOptions::default()
-                    .compression_method(file.compression())
-                    .unix_permissions(file.unix_mode().unwrap_or(0o644));
-
-                writer.start_file(&file_name, options).map_err(|e| {
-                    ObfuscationError::XmlError(format!("Error escribiendo entrada ZIP: {e}"))
-                })?;
 
                 if Self::is_translatable_xml(&file_name, office_type) {
+                    let options = SimpleFileOptions::default()
+                        .compression_method(file.compression())
+                        .unix_permissions(file.unix_mode().unwrap_or(0o644));
+
+                    writer.start_file(&file_name, options).map_err(|e| {
+                        ObfuscationError::XmlError(format!("Error escribiendo entrada ZIP: {e}"))
+                    })?;
+
                     let mut xml_content = String::new();
                     file.read_to_string(&mut xml_content).map_err(|e| {
                         ObfuscationError::XmlError(format!(
@@ -455,12 +495,9 @@ impl OfficeAdapter {
                         xml_content
                     };
 
-                    let (replaced_xml, count) = self.xml_adapter.process_xml_with_substring_keys(
-                        &normalized_xml,
-                        replacement_map,
-                        strict_word_boundaries,
-                        substring_keys,
-                    )?;
+                    let (replaced_xml, count) = self
+                        .xml_adapter
+                        .process_xml_with_replacer(&normalized_xml, &replacer)?;
                     total_replacements += count;
 
                     writer.write_all(replaced_xml.as_bytes()).map_err(|e| {
@@ -469,16 +506,10 @@ impl OfficeAdapter {
                         ))
                     })?;
                 } else {
-                    let mut buffer = Vec::new();
-                    file.read_to_end(&mut buffer).map_err(|e| {
+                    // Copia binaria directa sin descomprimir ni recomprimir imágenes/multimedia
+                    writer.raw_copy_file(file).map_err(|e| {
                         ObfuscationError::XmlError(format!(
-                            "Error copiando archivo {file_name}: {e}"
-                        ))
-                    })?;
-
-                    writer.write_all(&buffer).map_err(|e| {
-                        ObfuscationError::XmlError(format!(
-                            "Error empaquetando archivo {file_name}: {e}"
+                            "Error copiando entrada binaria {file_name}: {e}"
                         ))
                     })?;
                 }
@@ -881,5 +912,48 @@ mod tests {
         assert!(doc_xml.contains("<w:b/>"));
         assert!(doc_xml.contains("<w:t>Negrita</w:t>"));
         assert!(doc_xml.contains("DatoAnonimo"));
+    }
+
+    #[test]
+    fn test_docx_raw_copy_media_and_path_inspection() {
+        let adapter = OfficeAdapter::new();
+        let mut raw_zip = Vec::new();
+        let fake_png: Vec<u8> = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, 4];
+        {
+            let mut writer = ZipWriter::new(Cursor::new(&mut raw_zip));
+            let opts = SimpleFileOptions::default();
+            writer.start_file("word/document.xml", opts).unwrap();
+            writer
+                .write_all(
+                    br#"<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>192.168.10.5</w:t></w:r></w:p></w:body></w:document>"#,
+                )
+                .unwrap();
+            writer.start_file("word/media/logo.png", opts).unwrap();
+            writer.write_all(&fake_png).unwrap();
+            writer.finish().unwrap();
+        }
+
+        let tmp_docx =
+            std::env::temp_dir().join(format!("lexishield_media_test_{}.docx", std::process::id()));
+        std::fs::write(&tmp_docx, &raw_zip).unwrap();
+        let metrics = OfficeAdapter::inspect_zip_resources_from_path(&tmp_docx).unwrap();
+        assert!(!metrics.requires_warning);
+        assert!(metrics.uncompressed_bytes > 0);
+        let _ = std::fs::remove_file(&tmp_docx);
+
+        let mut fwd = HashMap::new();
+        fwd.insert("192.168.10.5".to_string(), "10.0.0.99".to_string());
+        let (obf, count, office_type) = adapter.process_office(&raw_zip, &fwd, true).unwrap();
+        assert_eq!(count, 1);
+        assert_eq!(office_type, OfficeType::Word);
+
+        let mut archive = ZipArchive::new(Cursor::new(&obf)).unwrap();
+        let mut png_out = Vec::new();
+        archive
+            .by_name("word/media/logo.png")
+            .unwrap()
+            .read_to_end(&mut png_out)
+            .unwrap();
+        assert_eq!(png_out, fake_png);
     }
 }

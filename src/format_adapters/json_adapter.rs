@@ -6,7 +6,7 @@
 
 use crate::detectors::network::{DomainDetector, HostnameDetector};
 use crate::detectors::windows::WindowsSidDetector;
-use crate::engine::replacer::apply_single_pass_replacements_with_substring_keys;
+use crate::engine::replacer::CompiledReplacer;
 use crate::models::{DetectorType, Mapping, ObfuscationError};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -89,44 +89,44 @@ impl JsonAdapter {
 
     /// Comprueba si la ruta de claves pertenece al contexto de eventos de sistema o seguridad (SIEM, Windows EventLog, Wazuh, Sysmon).
     pub fn is_security_event_path(path: &[String]) -> bool {
+        const SECURITY_SEGMENTS: &[&str] = &[
+            "eventdata",
+            "event_data",
+            "win",
+            "system",
+            "security",
+            "audit",
+            "wazuh",
+            "agent",
+            "manager",
+            "sysmon",
+            "winlog",
+            "data",
+        ];
         path.iter().any(|segment| {
-            let s = segment.to_lowercase();
-            matches!(
-                s.as_str(),
-                "eventdata"
-                    | "event_data"
-                    | "win"
-                    | "system"
-                    | "security"
-                    | "audit"
-                    | "wazuh"
-                    | "agent"
-                    | "manager"
-                    | "sysmon"
-                    | "winlog"
-                    | "data"
-            )
+            SECURITY_SEGMENTS
+                .iter()
+                .any(|s| segment.eq_ignore_ascii_case(s))
         })
     }
 
     /// Comprueba si una clave JSON está protegida en cualquier contexto.
     pub fn is_ignored_key(key: &str) -> bool {
-        let key_lower = key.to_lowercase();
-        matches!(
-            key_lower.as_str(),
-            "keywords"
-                | "targetlogonid"
-                | "subjectlogonid"
-                | "logonid"
-                | "eventid"
-                | "processid"
-                | "threadid"
-                | "opcode"
-                | "level"
-                | "task"
-                | "version"
-                | "id"
-        )
+        const IGNORED_KEYS: &[&str] = &[
+            "keywords",
+            "targetlogonid",
+            "subjectlogonid",
+            "logonid",
+            "eventid",
+            "processid",
+            "threadid",
+            "opcode",
+            "level",
+            "task",
+            "version",
+            "id",
+        ];
+        IGNORED_KEYS.iter().any(|k| key.eq_ignore_ascii_case(k))
     }
 
     /// Comprueba si una ruta y su valor representan un campo técnico protegido en logs de seguridad.
@@ -135,23 +135,32 @@ impl JsonAdapter {
     /// pero `{"eventdata": {"keywords": "0x80000000000000"}}` SÍ se ignora).
     pub fn is_protected_json_path(path: &[String], value_str: &str) -> bool {
         let current_key = path.last().map_or("", String::as_str);
-        let key_lower = current_key.to_lowercase();
-        let in_security_context = Self::is_security_event_path(path);
-        let is_hex = Self::is_hex_literal(value_str);
-
-        match key_lower.as_str() {
-            // keywords y logonid en logs de eventos o máscaras hex (ej: 0x80000000000000, 0x2aeea762)
-            "keywords" | "targetlogonid" | "subjectlogonid" | "logonid" => {
-                in_security_context || is_hex
-            }
-
-            // Identificadores técnicos de eventos y procesos
-            "eventid" | "processid" | "threadid" | "opcode" | "level" | "task" | "version" => {
-                in_security_context || is_hex || value_str.chars().all(|c| c.is_ascii_digit())
-            }
-
-            _ => false,
+        if current_key.is_empty() {
+            return false;
         }
+
+        if current_key.eq_ignore_ascii_case("keywords")
+            || current_key.eq_ignore_ascii_case("targetlogonid")
+            || current_key.eq_ignore_ascii_case("subjectlogonid")
+            || current_key.eq_ignore_ascii_case("logonid")
+        {
+            return Self::is_security_event_path(path) || Self::is_hex_literal(value_str);
+        }
+
+        if current_key.eq_ignore_ascii_case("eventid")
+            || current_key.eq_ignore_ascii_case("processid")
+            || current_key.eq_ignore_ascii_case("threadid")
+            || current_key.eq_ignore_ascii_case("opcode")
+            || current_key.eq_ignore_ascii_case("level")
+            || current_key.eq_ignore_ascii_case("task")
+            || current_key.eq_ignore_ascii_case("version")
+        {
+            return Self::is_security_event_path(path)
+                || Self::is_hex_literal(value_str)
+                || value_str.bytes().all(|b| b.is_ascii_digit());
+        }
+
+        false
     }
 
     /// Extrae entidades estructuradas y respetando el perfil semántico de Wazuh/SIEM.
@@ -412,37 +421,47 @@ impl JsonAdapter {
         strict_word_boundaries: bool,
         substring_keys: &std::collections::HashSet<String>,
     ) -> Result<(String, usize), ObfuscationError> {
-        let stream = Self::parse_json_stream(text);
+        let replacer = CompiledReplacer::new_with_substring_keys(
+            replacement_map,
+            strict_word_boundaries,
+            substring_keys,
+        );
+
+        let mut stream = Self::parse_json_stream(text);
         if stream.len() > 1 {
             let mut total_replacements = 0;
             let mut lines = Vec::with_capacity(stream.len());
             for mut item in stream {
-                let mut path_stack = Vec::new();
-                self.traverse_and_replace(
-                    &mut item,
-                    &mut path_stack,
-                    replacement_map,
-                    strict_word_boundaries,
-                    substring_keys,
-                    &mut total_replacements,
-                );
+                if !replacer.is_empty() {
+                    let mut path_stack = Vec::new();
+                    self.traverse_and_replace(
+                        &mut item,
+                        &mut path_stack,
+                        &replacer,
+                        &mut total_replacements,
+                    );
+                }
                 lines.push(serde_json::to_string(&item).map_err(ObfuscationError::JsonError)?);
             }
             return Ok((lines.join("\n"), total_replacements));
         }
 
-        let mut parsed: Value = serde_json::from_str(text).map_err(ObfuscationError::JsonError)?;
+        let mut parsed: Value = if let Some(single) = stream.pop() {
+            single
+        } else {
+            serde_json::from_str(text).map_err(ObfuscationError::JsonError)?
+        };
 
         let mut total_replacements = 0;
-        let mut path_stack = Vec::new();
-        self.traverse_and_replace(
-            &mut parsed,
-            &mut path_stack,
-            replacement_map,
-            strict_word_boundaries,
-            substring_keys,
-            &mut total_replacements,
-        );
+        if !replacer.is_empty() {
+            let mut path_stack = Vec::new();
+            self.traverse_and_replace(
+                &mut parsed,
+                &mut path_stack,
+                &replacer,
+                &mut total_replacements,
+            );
+        }
 
         let output = if text.contains('\n') {
             serde_json::to_string_pretty(&parsed).map_err(ObfuscationError::JsonError)?
@@ -457,9 +476,7 @@ impl JsonAdapter {
         &self,
         val: &mut Value,
         path: &mut Vec<String>,
-        replacement_map: &HashMap<String, String>,
-        strict_word_boundaries: bool,
-        substring_keys: &std::collections::HashSet<String>,
+        replacer: &CompiledReplacer,
         counter: &mut usize,
     ) {
         match val {
@@ -467,27 +484,13 @@ impl JsonAdapter {
                 // Las claves (keys) NUNCA se tocan, solo se recorren los valores
                 for (key, value) in map.iter_mut() {
                     path.push(key.clone());
-                    self.traverse_and_replace(
-                        value,
-                        path,
-                        replacement_map,
-                        strict_word_boundaries,
-                        substring_keys,
-                        counter,
-                    );
+                    self.traverse_and_replace(value, path, replacer, counter);
                     path.pop();
                 }
             }
             Value::Array(arr) => {
                 for item in arr.iter_mut() {
-                    self.traverse_and_replace(
-                        item,
-                        path,
-                        replacement_map,
-                        strict_word_boundaries,
-                        substring_keys,
-                        counter,
-                    );
+                    self.traverse_and_replace(item, path, replacer, counter);
                 }
             }
             Value::String(s) => {
@@ -496,12 +499,7 @@ impl JsonAdapter {
                     return;
                 }
 
-                let (replaced, count) = apply_single_pass_replacements_with_substring_keys(
-                    s,
-                    replacement_map,
-                    strict_word_boundaries,
-                    substring_keys,
-                );
+                let (replaced, count) = replacer.replace(s);
                 if count > 0 {
                     *s = replaced;
                     *counter += count;

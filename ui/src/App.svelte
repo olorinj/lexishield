@@ -8,21 +8,57 @@
   import { listen } from "@tauri-apps/api/event";
   import { locale, t } from "./i18n";
   import packageInfo from "../package.json";
+  import ConfirmModal from "./lib/components/ConfirmModal.svelte";
+  import GlobalToast from "./lib/components/GlobalToast.svelte";
+  import {
+    countLines,
+    formatByteSizeKB,
+    buildGutterText,
+    detectInputFormat
+  } from "./lib/editorMetrics";
 
-  const appVersion = packageInfo.version || "3.0.0";
+  const appVersion = packageInfo.version || "3.1.0";
 
   // Función auxiliar de traducción con fallback al catálogo activo
   function tr(key) {
     return $t ? $t(key) : key;
   }
 
-  // Sincronizar título de ventana con el idioma activo (modo oración)
+  // Toast global accesible (sustituye a notifyAlert() bloqueante)
+  let globalToast = null;
+  let globalToastTimer = null;
+  function notifyAlert(message, type = "error") {
+    if (globalToastTimer) clearTimeout(globalToastTimer);
+    globalToast = { message: String(message), type };
+    globalToastTimer = setTimeout(() => {
+      globalToast = null;
+      globalToastTimer = null;
+    }, 6000);
+  }
+
+  // Modal de confirmación accesible (sustituye a confirm() bloqueante)
+  let confirmState = { open: false, title: "", message: "", danger: true, resolve: null };
+  function askConfirm(message, { title = "", danger = true } = {}) {
+    return new Promise((resolve) => {
+      confirmState = { open: true, title, message: String(message), danger, resolve };
+    });
+  }
+  function resolveConfirm(accepted) {
+    const fn = confirmState.resolve;
+    confirmState = { open: false, title: "", message: "", danger: true, resolve: null };
+    if (fn) fn(accepted);
+  }
+
+  // Sincronizar título de ventana y etiquetas del tray con el idioma activo (modo oración)
   $: if ($t && $locale) {
     const winTitle = $t("app.window_title");
     if (winTitle && winTitle !== "app.window_title") {
       if (typeof document !== "undefined") document.title = winTitle;
       invokeTauri("set_window_title", { title: winTitle }).catch(() => {});
     }
+    const showLbl = $locale === "es" ? "Mostrar LexiShield" : "Show LexiShield";
+    const quitLbl = $locale === "es" ? "Salir de LexiShield" : "Quit LexiShield";
+    invokeTauri("update_tray_labels", { showLabel: showLbl, quitLabel: quitLbl }).catch(() => {});
   }
 
   function getPathBaseName(p) {
@@ -90,26 +126,20 @@
       ? "text-sm"
       : "text-xs";
 
-  $: inputLinesCount = inputText ? inputText.split("\n").length : 1;
-  $: outputLinesCount = outputText ? outputText.split("\n").length : 1;
+  $: inputLinesCount = countLines(inputText);
+  $: outputLinesCount = countLines(outputText);
   $: inputCharCount = inputText.length;
   $: outputCharCount = outputText.length;
-  $: inputSizeKB = (new TextEncoder().encode(inputText).length / 1024).toFixed(1) + " KB";
-  $: outputSizeKB = (new TextEncoder().encode(outputText).length / 1024).toFixed(1) + " KB";
-  $: inputGutterText = Array.from({ length: Math.min(inputLinesCount, 5000) }, (_, i) => i + 1).join("\n");
-  $: outputGutterText = Array.from({ length: Math.min(outputLinesCount, 5000) }, (_, i) => i + 1).join("\n");
+  $: inputSizeKB = formatByteSizeKB(inputText);
+  $: outputSizeKB = formatByteSizeKB(outputText);
+  $: inputGutterText = buildGutterText(inputLinesCount);
+  $: outputGutterText = buildGutterText(outputLinesCount);
 
-  $: detectedInputFormat = (() => {
-    if (selectedFormat && selectedFormat !== "auto") return selectedFormat.toUpperCase();
-    const trimmed = inputText.trim();
-    if (!trimmed) return "AUTO";
-    if (inputText.includes("\x01") || inputText.includes("\x02") || inputText.includes("\x03")) return "SAP IDOC";
-    if (trimmed.startsWith("{") && (trimmed.includes('"wazuh"') || trimmed.includes('"rule"') || trimmed.includes('"agent"'))) return "JSON WAZUH";
-    if (trimmed.startsWith("{") || trimmed.startsWith("[")) return "JSON";
-    if (trimmed.startsWith("<") && trimmed.endsWith(">")) return "XML / HTML";
-    if (/^(?:\w{3}\s+\d+|\d{4}-\d{2}-\d{2})/.test(trimmed) || trimmed.includes("INFO") || trimmed.includes("ERROR") || trimmed.includes("WARN")) return "LOG / SYSLOG";
-    return $t ? $t("studio.format_plain") : "PLAIN TEXT";
-  })();
+  $: detectedInputFormat = detectInputFormat(
+    inputText,
+    selectedFormat,
+    $t ? $t("studio.format_plain") : "PLAIN TEXT"
+  );
 
   // Acción Svelte para autofoco confiable con reintentos para WebViews
   function autofocus(node, enabled = true) {
@@ -499,14 +529,15 @@
 
     try {
       debugMode = await invokeTauri("get_debug_mode");
-      await listen("scan-progress", (event) => {
+      unlistenScanProgress = await listen("scan-progress", (event) => {
         const payload = event.payload;
         if (payload) {
           scanCurrentFile = payload.current_file;
           scanFilesCount = payload.files_scanned;
           scanEntitiesCount = payload.entities_found;
           if (payload.new_items && payload.new_items.length > 0) {
-            detectedItems = [...detectedItems, ...payload.new_items];
+            detectedItems.push(...payload.new_items);
+            detectedItems = detectedItems;
           }
         }
       });
@@ -553,16 +584,20 @@
 
     window.addEventListener("keydown", handleKeydown);
     window.addEventListener("keydown", resetInactivityTimer);
-    window.addEventListener("mousemove", resetInactivityTimer);
+    window.addEventListener("mousemove", handleThrottledMouseMove, { passive: true });
     window.addEventListener("click", resetInactivityTimer);
   });
+
+  let unlistenScanProgress = null;
 
   onDestroy(() => {
     window.removeEventListener("keydown", handleKeydown);
     window.removeEventListener("keydown", resetInactivityTimer);
-    window.removeEventListener("mousemove", resetInactivityTimer);
+    window.removeEventListener("mousemove", handleThrottledMouseMove);
     window.removeEventListener("click", resetInactivityTimer);
     if (inactivityTimer) clearTimeout(inactivityTimer);
+    if (globalToastTimer) clearTimeout(globalToastTimer);
+    if (unlistenScanProgress) unlistenScanProgress();
     if (unlistenDragDrop) unlistenDragDrop();
     if (scanPollTimer) clearInterval(scanPollTimer);
     if (watchPollInterval) clearInterval(watchPollInterval);
@@ -571,6 +606,14 @@
   });
 
   let inactivityTimer = null;
+  let lastMouseActivityTs = 0;
+
+  function handleThrottledMouseMove() {
+    const now = Date.now();
+    if (now - lastMouseActivityTs < 2000) return;
+    lastMouseActivityTs = now;
+    resetInactivityTimer();
+  }
 
   function resetInactivityTimer() {
     if (inactivityTimer) clearTimeout(inactivityTimer);
@@ -1264,7 +1307,7 @@
   async function handleInitVaultSubmit() {
     const pwd = initVaultPassword.trim();
     if (!pwd) {
-      alert(tr("status.vault_pwd_mandatory_alert"));
+      notifyAlert(tr("status.vault_pwd_mandatory_alert"));
       setTimeout(() => {
         const el = document.getElementById("init-vault-pwd");
         if (el) {
@@ -1287,7 +1330,7 @@
       await refreshVaultsList();
       await checkAndLoadVault(created, pwd);
     } catch (e) {
-      alert(`${tr("status.vault_init_error")} ${e}`);
+      notifyAlert(`${tr("status.vault_init_error")} ${e}`);
       setTimeout(() => {
         const el = document.getElementById("init-vault-pwd");
         if (el) {
@@ -1407,7 +1450,7 @@
       partialMatchCandidates = [];
       await handleObfuscate();
     } catch (e) {
-      alert(`${tr("status.pair_add_error")} ${e}`);
+      notifyAlert(`${tr("status.pair_add_error")} ${e}`);
     } finally {
       applyingPartialMatches = false;
     }
@@ -1563,7 +1606,7 @@
         const errStr = String(e);
         if (errStr.startsWith("RESOURCE_WARNING:")) {
           const msg = errStr.replace("RESOURCE_WARNING:", "");
-          if (confirm(`${tr("status.resource_warning_confirm")}\n\n${msg}`)) {
+          if (await askConfirm(`${tr("status.resource_warning_confirm")}\n\n${msg}`)) {
             rep = await invokeTauri("process_file_command", {
               inputPath: selected,
               outputPath: outPath,
@@ -2190,7 +2233,7 @@
 
       await refreshVaultsList();
     } catch (e) {
-      alert(`${tr("status.vault_save_mappings_error")} ${e}`);
+      notifyAlert(`${tr("status.vault_save_mappings_error")} ${e}`);
     }
   }
 
@@ -2887,7 +2930,7 @@
       statusMessage = tr("status.learning_json_copied");
       setTimeout(() => { learningCopiedFlash = false; }, 2000);
     } catch (e) {
-      alert(`${tr("status.copy_error")} ${e}`);
+      notifyAlert(`${tr("status.copy_error")} ${e}`);
     }
   }
 
@@ -2904,7 +2947,7 @@
       });
       statusMessage = `${tr("status.learning_exported")} ${outPath}`;
     } catch (e) {
-      alert(`${tr("status.learning_export_error")} ${e}`);
+      notifyAlert(`${tr("status.learning_export_error")} ${e}`);
     }
   }
 
@@ -2949,7 +2992,7 @@
         ? tr("status.github_opening_fallback")
         : tr("status.github_opening_direct");
     } catch (e) {
-      alert(`${tr("status.browser_open_error")} ${e}`);
+      notifyAlert(`${tr("status.browser_open_error")} ${e}`);
     }
   }
 
@@ -2961,12 +3004,12 @@
         selectedLearningSkeletons = selectedLearningSkeletons.filter(s => s !== skeletonCompact);
       }
     } catch (e) {
-      alert(`${tr("status.learning_delete_error")} ${e}`);
+      notifyAlert(`${tr("status.learning_delete_error")} ${e}`);
     }
   }
 
   async function handleClearAllLearning() {
-    if (!confirm(tr("status.learning_clear_confirm"))) return;
+    if (!await askConfirm(tr("status.learning_clear_confirm"))) return;
     try {
       const res = await invokeTauri("clear_detector_learning", { skeletonCompact: null });
       if (res && res.store) {
@@ -2975,17 +3018,17 @@
         statusMessage = tr("status.learning_reset_ok");
       }
     } catch (e) {
-      alert(`${tr("status.learning_delete_error")} ${e}`);
+      notifyAlert(`${tr("status.learning_delete_error")} ${e}`);
     }
   }
 
   async function handleAddPairSubmit() {
     if (!newPairOriginal.trim() || !newPairPseudo.trim()) {
-      alert(tr("status.pair_inputs_required"));
+      notifyAlert(tr("status.pair_inputs_required"));
       return;
     }
     if (hasDuplicatePseudonym(newPairOriginal.trim(), newPairPseudo.trim())) {
-      alert(tr("status.duplicate_pseudonym_error"));
+      notifyAlert(tr("status.duplicate_pseudonym_error"));
       return;
     }
     const { resolvedType, autoPredicted } = inferPairDetectorInfo(
@@ -3025,7 +3068,7 @@
       newPairDetectionConfirmed = false;
       statusMessage = `${tr("status.pair_added_ok")} (${getFriendlyDetectorLabel(resolvedType)}).`;
     } catch (e) {
-      alert(`${tr("status.pair_add_error")} ${e}`);
+      notifyAlert(`${tr("status.pair_add_error")} ${e}`);
     }
   }
 
@@ -3036,7 +3079,7 @@
 
   async function saveInlineEditPair(item) {
     if (hasDuplicatePseudonym(item.original, editingPairPseudo)) {
-      alert(tr("status.duplicate_pseudonym_error"));
+      notifyAlert(tr("status.duplicate_pseudonym_error"));
       return;
     }
     try {
@@ -3051,12 +3094,12 @@
       editingPairOriginal = null;
       statusMessage = tr("status.pair_updated_ok");
     } catch (e) {
-      alert(`${tr("status.pair_update_error")} ${e}`);
+      notifyAlert(`${tr("status.pair_update_error")} ${e}`);
     }
   }
 
   async function deleteSinglePair(original) {
-    if (!confirm(`${tr("status.pair_delete_confirm")} '${original}'`)) return;
+    if (!await askConfirm(`${tr("status.pair_delete_confirm")} '${original}'`)) return;
     try {
       const updated = await invokeTauri("delete_mapping_pairs", {
         vaultPath: pairsSelectedVault || vaultPath,
@@ -3066,7 +3109,7 @@
       vaultMappings = updated;
       statusMessage = `${tr("status.pair_deleted_ok")} '${original}'`;
     } catch (e) {
-      alert(`${tr("status.pair_delete_error")} ${e}`);
+      notifyAlert(`${tr("status.pair_delete_error")} ${e}`);
     }
   }
 
@@ -3086,38 +3129,42 @@
         ? tr("status.all_reactivated_protect")
         : tr("status.all_marked_omit");
     } catch (e) {
-      alert(`${tr("status.pair_update_error")} ${e}`);
+      notifyAlert(`${tr("status.pair_update_error")} ${e}`);
     }
   }
 
   async function handleBatchOmitPairs(shouldOmit) {
     if (selectedPairKeys.length === 0) return;
     try {
-      let currentList = [...vaultMappings];
-      for (const orig of selectedPairKeys) {
-        const found = currentList.find(m => m.original === orig);
-        const newPseudo = shouldOmit ? "=" : `[TOKEN_${Math.floor(0x1000 + Math.random() * 0xEFFF).toString(16).toUpperCase()}]`;
-        currentList = await invokeTauri("update_mapping_pair", {
-          vaultPath: pairsSelectedVault || vaultPath,
-          password: password || null,
+      const byOriginal = new Map(vaultMappings.map(m => [m.original, m]));
+      const updates = selectedPairKeys.map(orig => {
+        const found = byOriginal.get(orig);
+        const newPseudo = shouldOmit
+          ? "="
+          : `[TOKEN_${Math.floor(0x1000 + Math.random() * 0xEFFF).toString(16).toUpperCase()}]`;
+        return {
           original: orig,
           pseudonym: newPseudo,
-          detectorType: found?.detector_type || null
-        });
-      }
-      vaultMappings = currentList;
+          detector_type: found?.detector_type || null
+        };
+      });
+      vaultMappings = await invokeTauri("batch_update_mapping_pairs", {
+        vaultPath: pairsSelectedVault || vaultPath,
+        password: password || null,
+        updates
+      });
       selectedPairKeys = [];
       statusMessage = shouldOmit
         ? tr("status.all_marked_omit")
         : tr("status.all_reactivated_protect");
     } catch (e) {
-      alert(`${tr("status.pair_update_error")} ${e}`);
+      notifyAlert(`${tr("status.pair_update_error")} ${e}`);
     }
   }
 
   async function deleteSelectedPairs() {
     if (selectedPairKeys.length === 0) return;
-    if (!confirm(`${tr("status.pairs_batch_delete_confirm")} (${selectedPairKeys.length})`)) return;
+    if (!await askConfirm(`${tr("status.pairs_batch_delete_confirm")} (${selectedPairKeys.length})`)) return;
     try {
       const updated = await invokeTauri("delete_mapping_pairs", {
         vaultPath: pairsSelectedVault || vaultPath,
@@ -3128,7 +3175,7 @@
       selectedPairKeys = [];
       statusMessage = tr("status.pairs_batch_deleted_ok");
     } catch (e) {
-      alert(`${tr("status.pair_delete_error")} ${e}`);
+      notifyAlert(`${tr("status.pair_delete_error")} ${e}`);
     }
   }
 
@@ -3222,7 +3269,7 @@
 
   async function handleCreateVaultSubmit() {
     if (!newVaultName.trim()) {
-      alert(tr("status.vault_name_required"));
+      notifyAlert(tr("status.vault_name_required"));
       setTimeout(() => {
         const el = document.getElementById("create-vault-name-input");
         if (el) {
@@ -3234,7 +3281,7 @@
     }
     const pwd = newVaultPassword.trim();
     if (!pwd) {
-      alert(tr("status.vault_pwd_mandatory_alert"));
+      notifyAlert(tr("status.vault_pwd_mandatory_alert"));
       setTimeout(() => {
         const el = document.getElementById("create-vault-pwd-input");
         if (el) {
@@ -3256,7 +3303,7 @@
       await refreshVaultsList();
       await checkAndLoadVault(createdPath, pwd);
     } catch (e) {
-      alert(`${tr("status.vault_create_error")} ${e}`);
+      notifyAlert(`${tr("status.vault_create_error")} ${e}`);
     }
   }
 
@@ -3333,18 +3380,18 @@
       statusMessage = `${tr("status.vault_renamed_ok")} ${renamedPath}`;
       await refreshVaultsList();
     } catch (e) {
-      alert(`${tr("status.vault_rename_error")} ${e}`);
+      notifyAlert(`${tr("status.vault_rename_error")} ${e}`);
     }
   }
 
   async function handleDeleteVault(vault) {
-    if (!confirm(`${tr("status.vault_delete_confirm")} '${vault.name}'`)) return;
+    if (!await askConfirm(`${tr("status.vault_delete_confirm")} '${vault.name}'`)) return;
     try {
       await invokeTauri("delete_vault_file", { name: vault.name });
       statusMessage = `${tr("status.vault_deleted_ok")} '${vault.name}'`;
       await refreshVaultsList();
     } catch (e) {
-      alert(`${tr("status.vault_delete_error")} ${e}`);
+      notifyAlert(`${tr("status.vault_delete_error")} ${e}`);
     }
   }
 
@@ -3358,7 +3405,7 @@
       await invokeTauri("export_vault_file", { name: vault.name, destPath: dest });
       statusMessage = `${tr("status.vault_exported_ok")} ${dest}`;
     } catch (e) {
-      alert(`${tr("status.vault_export_error")} ${e}`);
+      notifyAlert(`${tr("status.vault_export_error")} ${e}`);
     }
   }
 
@@ -3373,12 +3420,12 @@
       statusMessage = `${tr("status.vault_imported_ok")} ${importedPath}`;
       await refreshVaultsList();
     } catch (e) {
-      alert(`${tr("status.vault_import_error")} ${e}`);
+      notifyAlert(`${tr("status.vault_import_error")} ${e}`);
     }
   }
 
   async function handleRestoreVaultBak(vaultName) {
-    if (!confirm(`${tr("status.vault_restore_bak_confirm")} '${vaultName}'`)) return;
+    if (!await askConfirm(`${tr("status.vault_restore_bak_confirm")} '${vaultName}'`)) return;
     try {
       const restored = await invokeTauri("restore_vault_backup_file", { name: vaultName });
       statusMessage = `${tr("status.vault_restored_bak_ok")} '${vaultName}'`;
@@ -3387,7 +3434,7 @@
         await checkAndLoadVault(restored, password || null);
       }
     } catch (e) {
-      alert(`${tr("status.backup_restore_error")} ${e}`);
+      notifyAlert(`${tr("status.backup_restore_error")} ${e}`);
     }
   }
 
@@ -3407,7 +3454,7 @@
       backupPassword = "";
       statusMessage = `${tr("status.backup_saved_ok")} ${res}`;
     } catch (e) {
-      alert(`${tr("status.backup_create_error")} ${e}`);
+      notifyAlert(`${tr("status.backup_create_error")} ${e}`);
     }
   }
 
@@ -3418,7 +3465,7 @@
         multiple: false
       });
       if (!src) return;
-      if (!confirm(`${tr("status.backup_restore_confirm")} '${src}'`)) return;
+      if (!await askConfirm(`${tr("status.backup_restore_confirm")} '${src}'`)) return;
       
       let pwd = null;
       // Probar si requiere contraseña
@@ -3437,11 +3484,11 @@
             await loadSettings();
           }
         } else {
-          alert(`${tr("status.backup_restore_error")} ${err}`);
+          notifyAlert(`${tr("status.backup_restore_error")} ${err}`);
         }
       }
     } catch (e) {
-      alert(`${tr("status.backup_restore_error")} ${e}`);
+      notifyAlert(`${tr("status.backup_restore_error")} ${e}`);
     }
   }
 
@@ -4054,11 +4101,17 @@
                     {@html renderMarkdownPreview(inputText)}
                   </div>
                 {:else if showTokenBadges && !isEditingInput && inputText.trim()}
-                  <!-- svelte-ignore a11y-click-events-have-key-events -->
-                  <!-- svelte-ignore a11y-no-static-element-interactions -->
                   <div
+                    role="button"
+                    tabindex="0"
                     on:click={focusInputEditor}
-                    class="flex-1 w-full min-w-0 max-w-full p-3 {editorFontSizeClass} font-mono leading-5 overflow-y-auto overflow-x-hidden select-text whitespace-pre-wrap break-words {privacyBlur ? 'privacy-blurred' : ''} smooth-scroll-tokens cursor-text"
+                    on:keydown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        focusInputEditor();
+                      }
+                    }}
+                    class="flex-1 w-full min-w-0 max-w-full p-3 {editorFontSizeClass} font-mono leading-5 overflow-y-auto overflow-x-hidden select-text whitespace-pre-wrap break-words {privacyBlur ? 'privacy-blurred' : ''} smooth-scroll-tokens cursor-text focus:outline-none focus:ring-2 focus:ring-primary-500"
                     title={$t ? $t('studio.click_to_edit') : ''}
                   >
                     {@html highlightedInputHtml}
@@ -4151,11 +4204,17 @@
                     {@html renderMarkdownPreview(outputText)}
                   </div>
                 {:else if showTokenBadges && !isEditingOutput && outputText.trim()}
-                  <!-- svelte-ignore a11y-click-events-have-key-events -->
-                  <!-- svelte-ignore a11y-no-static-element-interactions -->
                   <div
+                    role="button"
+                    tabindex="0"
                     on:click={focusOutputEditor}
-                    class="flex-1 w-full min-w-0 max-w-full p-3 {editorFontSizeClass} font-mono leading-5 overflow-y-auto overflow-x-hidden select-text whitespace-pre-wrap break-words smooth-scroll-tokens cursor-text"
+                    on:keydown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        focusOutputEditor();
+                      }
+                    }}
+                    class="flex-1 w-full min-w-0 max-w-full p-3 {editorFontSizeClass} font-mono leading-5 overflow-y-auto overflow-x-hidden select-text whitespace-pre-wrap break-words smooth-scroll-tokens cursor-text focus:outline-none focus:ring-2 focus:ring-primary-500"
                     title={$t ? $t('studio.click_to_edit') : ''}
                   >
                     {@html highlightedOutputHtml}
@@ -4638,31 +4697,43 @@
               <tr>
                 <th class="p-3 w-12 text-center">{$t ? $t('pairs.col_sel') : ''}</th>
                 <th
-                  class="p-3 w-40 cursor-pointer select-none hover:text-slate-900 dark:hover:text-white transition"
-                  on:click={() => togglePairSort('type')}
+                  class="p-3 w-40 select-none"
+                  aria-sort={pairSortKey === 'type' ? (pairSortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
                 >
-                  <span class="inline-flex items-center gap-1">
+                  <button
+                    type="button"
+                    on:click={() => togglePairSort('type')}
+                    class="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 rounded transition"
+                  >
                     {$t ? $t('pairs.col_type') : ''}
-                    {#if pairSortKey === 'type'}<span class="text-[10px]">{pairSortDir === 'asc' ? '▲' : '▼'}</span>{/if}
-                  </span>
+                    {#if pairSortKey === 'type'}<span class="text-[10px]" aria-hidden="true">{pairSortDir === 'asc' ? '▲' : '▼'}</span>{/if}
+                  </button>
                 </th>
                 <th
-                  class="p-3 cursor-pointer select-none hover:text-slate-900 dark:hover:text-white transition"
-                  on:click={() => togglePairSort('original')}
+                  class="p-3 select-none"
+                  aria-sort={pairSortKey === 'original' ? (pairSortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
                 >
-                  <span class="inline-flex items-center gap-1">
+                  <button
+                    type="button"
+                    on:click={() => togglePairSort('original')}
+                    class="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 rounded transition"
+                  >
                     {$t ? $t('pairs.col_original') : ''}
-                    {#if pairSortKey === 'original'}<span class="text-[10px]">{pairSortDir === 'asc' ? '▲' : '▼'}</span>{/if}
-                  </span>
+                    {#if pairSortKey === 'original'}<span class="text-[10px]" aria-hidden="true">{pairSortDir === 'asc' ? '▲' : '▼'}</span>{/if}
+                  </button>
                 </th>
                 <th
-                  class="p-3 cursor-pointer select-none hover:text-slate-900 dark:hover:text-white transition"
-                  on:click={() => togglePairSort('protected')}
+                  class="p-3 select-none"
+                  aria-sort={pairSortKey === 'protected' ? (pairSortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
                 >
-                  <span class="inline-flex items-center gap-1">
+                  <button
+                    type="button"
+                    on:click={() => togglePairSort('protected')}
+                    class="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 rounded transition"
+                  >
                     {$t ? $t('pairs.col_protected') : ''}
-                    {#if pairSortKey === 'protected'}<span class="text-[10px]">{pairSortDir === 'asc' ? '▲' : '▼'}</span>{/if}
-                  </span>
+                    {#if pairSortKey === 'protected'}<span class="text-[10px]" aria-hidden="true">{pairSortDir === 'asc' ? '▲' : '▼'}</span>{/if}
+                  </button>
                 </th>
                 <th class="p-3 w-36 text-center">{$t ? $t('pairs.col_actions') : ''}</th>
               </tr>
@@ -5226,7 +5297,7 @@
             <button
               type="button"
               on:click={async () => {
-                if (confirm(tr("status.config_reset_confirm"))) {
+                if (await askConfirm(tr("status.config_reset_confirm"))) {
                   await invokeTauri("reset_config_command");
                   await loadSettings();
                   statusMessage = tr("status.config_reset_ok");
@@ -7394,5 +7465,22 @@
       </button>
     </div>
   {/if}
+
+  <ConfirmModal
+    open={confirmState.open}
+    title={confirmState.title}
+    message={confirmState.message}
+    danger={confirmState.danger}
+    confirmLabel={$t ? $t('common.confirm') : 'OK'}
+    cancelLabel={$t ? $t('common.cancel') : 'Cancel'}
+    on:confirm={() => resolveConfirm(true)}
+    on:cancel={() => resolveConfirm(false)}
+  />
+
+  <GlobalToast
+    toast={globalToast}
+    closeLabel={$t ? $t('common.close') : 'Close'}
+    on:close={() => (globalToast = null)}
+  />
 
 </main>

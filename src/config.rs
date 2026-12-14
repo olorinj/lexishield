@@ -694,6 +694,26 @@ pub fn get_user_config_dir() -> Result<PathBuf, ObfuscationError> {
     Ok(home.join(USER_CONFIG_DIR_NAME))
 }
 
+/// Establece permisos restrictivos 0700 (solo propietario) en directorios Unix.
+#[cfg(unix)]
+pub(crate) fn set_restrictive_dir_permissions(path: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o700));
+}
+
+#[cfg(not(unix))]
+pub(crate) fn set_restrictive_dir_permissions(_path: &Path) {}
+
+/// Establece permisos restrictivos 0600 (solo propietario lectura/escritura) en ficheros Unix.
+#[cfg(unix)]
+pub(crate) fn set_restrictive_file_permissions(path: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
+}
+
+#[cfg(not(unix))]
+pub(crate) fn set_restrictive_file_permissions(_path: &Path) {}
+
 /// Obtiene la ruta del fichero de bóveda por defecto a partir de la configuración.
 pub fn get_default_vault_path() -> Result<PathBuf, ObfuscationError> {
     let config_dir = get_user_config_dir()?;
@@ -705,6 +725,7 @@ pub fn get_default_vault_path() -> Result<PathBuf, ObfuscationError> {
                 e
             ))
         })?;
+        set_restrictive_dir_permissions(&config_dir);
     }
     Ok(config_dir.join("default.lexi"))
 }
@@ -905,6 +926,7 @@ pub fn ensure_user_config_initialized() -> Result<PathBuf, ObfuscationError> {
                 e
             ))
         })?;
+        set_restrictive_dir_permissions(&config_dir);
         log::info!("Directorio de usuario creado en: {}", config_dir.display());
     }
 
@@ -917,6 +939,7 @@ pub fn ensure_user_config_initialized() -> Result<PathBuf, ObfuscationError> {
                 e
             ))
         })?;
+        set_restrictive_file_permissions(&config_path);
         log::info!(
             "Plantilla de configuración TOML creada en {}",
             config_path.display()
@@ -925,7 +948,9 @@ pub fn ensure_user_config_initialized() -> Result<PathBuf, ObfuscationError> {
 
     let rules_path = config_dir.join(RULES_FILE_NAME);
     if !rules_path.exists() {
-        let _ = fs::write(&rules_path, DEFAULT_RULES_TOML);
+        if fs::write(&rules_path, DEFAULT_RULES_TOML).is_ok() {
+            set_restrictive_file_permissions(&rules_path);
+        }
         log::info!(
             "Plantilla de reglas personalizadas creada en {}",
             rules_path.display()
@@ -934,7 +959,9 @@ pub fn ensure_user_config_initialized() -> Result<PathBuf, ObfuscationError> {
 
     let ignored_domains_path = config_dir.join(IGNORED_DOMAINS_FILE_NAME);
     if !ignored_domains_path.exists() {
-        let _ = fs::write(&ignored_domains_path, DEFAULT_IGNORED_DOMAINS_TXT);
+        if fs::write(&ignored_domains_path, DEFAULT_IGNORED_DOMAINS_TXT).is_ok() {
+            set_restrictive_file_permissions(&ignored_domains_path);
+        }
         log::info!(
             "Plantilla de dominios ignorados creada en {}",
             ignored_domains_path.display()
@@ -1069,6 +1096,7 @@ pub fn save_user_config(config: &LexiConfig) -> Result<(), ObfuscationError> {
         ObfuscationError::ConfigError(format!("Error serializando configuración TOML: {e}"))
     })?;
     fs::write(&path, toml_str)?;
+    set_restrictive_file_permissions(&path);
     log::info!("Configuración guardada con éxito en: {}", path.display());
     Ok(())
 }

@@ -3,7 +3,7 @@
 //! - `^B` (`0x02`): Separador de segmento
 //! - `^C` (`0x03`): Separador de registro
 
-use crate::engine::replacer::apply_single_pass_replacements_with_substring_keys;
+use crate::engine::replacer::CompiledReplacer;
 use crate::models::ObfuscationError;
 use std::collections::{HashMap, HashSet};
 
@@ -37,6 +37,15 @@ impl IdocAdapter {
         strict_word_boundaries: bool,
         substring_keys: &HashSet<String>,
     ) -> Result<(String, usize), ObfuscationError> {
+        let replacer = CompiledReplacer::new_with_substring_keys(
+            replacement_map,
+            strict_word_boundaries,
+            substring_keys,
+        );
+        if replacer.is_empty() {
+            return Ok((content.to_string(), 0));
+        }
+
         let mut total_count = 0usize;
         let mut out = String::with_capacity(content.len());
 
@@ -55,12 +64,7 @@ impl IdocAdapter {
                     if field.is_empty() {
                         continue;
                     }
-                    let (replaced, count) = apply_single_pass_replacements_with_substring_keys(
-                        field,
-                        replacement_map,
-                        strict_word_boundaries,
-                        substring_keys,
-                    );
+                    let (replaced, count) = replacer.replace(field);
                     out.push_str(&replaced);
                     total_count += count;
                 }

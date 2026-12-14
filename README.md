@@ -2,7 +2,7 @@
 
 ## Una historia técnica: Aria, los modelos de IA y el escudo de privacidad
 
-En la era dorada de los modelos de inteligencia artificial (LLMs), **Aria** ejercía como artífice de sistemas y guardiana de código en las ciudadelas interconectadas de una vasta corporación. Su día a día consistía en resolver errores complejos en los monolitos servidores ddel su reino digital. Para acelerar su labor, Aria utilizaba recurría a los oráculos de inteligencia artificial, alimentando sus mentes de silicio con volcados de memoria, arquitecturas de Active Directory, archivos de configuración herméticos, tramas industriales de SAP y pergaminos de vastos registros para que los oráculos descifraran los enigmas y crearan parches precisos.
+En la era dorada de los modelos de inteligencia artificial (LLMs), **Aria** ejercía como artífice de sistemas y guardiana de código en las ciudadelas interconectadas de una vasta corporación. Su día a día consistía en resolver errores complejos en los monolitos servidores de su reino digital. Para acelerar su labor, Aria recurría a los oráculos de inteligencia artificial, alimentando sus mentes de silicio con volcados de memoria, arquitecturas de Active Directory, archivos de configuración herméticos, tramas industriales de SAP y pergaminos de vastos registros para que los oráculos descifraran los enigmas y crearan parches precisos.
 
 Pero una aciaga jornada, el Alto Censor de Seguridad de la corporación proclamó una advertencia tajante:
 > *“Queda terminantemente prohibido elevar datos vivos de producción hacia los oráculos externos. Si un solo pergamino revela la IP de un ciudadano, su correo auténtico, un glifo SID de Windows, una clave de bóveda o una orden encapsulada en código fuente, la corporación enfrentará la ruina y la fuga de secretos de miríadas de seres”.*
@@ -13,8 +13,8 @@ Aria se halló ante una encrucijada funesta: renunciar a la clarividencia de los
 Aria convirtió a LexiShield en su puente hermético y pasarela segura hacia los confines de la IA. La forja operaba a través de un rito riguroso:
 
 1. **Inspección profunda y descifrado de secretos** Antes de exponer un solo byte al exterior, Aria abría su consola. El motor de LexiShield escaneaba el documento penetrando las capas más oscuras: reconocía tanto la prosa común como los conjuros de **SAP IDoc** delimitados por las runas de control invisibles (^A de campo, ^B de segmento y ^C de registro). Si los datos albergaban cargas selladas en **Base64**, **Hexadecimal** o **URL encoded**, el motor actuaba como un decodificador de runas tipo strings, abriéndolas en memoria para detectar correos, IPs, nombres de usuario y credenciales camufladas en su interior, dejando siempre intacto el pergamino original en disco sin alterar jamás su fuente.
-2. **Generación coherente y bóvedas de mithril:** LexiShield no mancillaba el texto con burdos asteriscos ni tachaduras que enceguecieran a los oráculos. En su lugar, transmutaba los datos reales en alias sintéticos contextualmente impecables: la dirección real `192.168.1.104` pasaba a ser `192.168.22.84`', y el correo `marta.sanchez@empresa.com` renacía como `mail000001@acme.com`, reempaquetando las cargas codificadas en su dialecto original o permitiendo exportar una copia en texto plano legible. Toda equivalencia quedaba sellada criptográficamente en una **bóveda `.lexi`** protegida con el mithril de **Argon2id** y **ChaCha20-Poly1305**.
-3. **La comunión con el oráculo:** Con su texto sanitizado pero estructuralmente perfecto, Aria lo transmitía a través del éter hacia los oráculos de la IA, dialogando en cualquiera de las seis lenguas de los pueblos digitales (inglés, español, francés, alemán, italiano o mandarín) de la Tierra Media. Siempre expectante para poder llegar añl resto de las lenguas del orbe.
+2. **Generación coherente y bóvedas de mithril:** LexiShield no mancillaba el texto con burdos asteriscos ni tachaduras que enceguecieran a los oráculos. En su lugar, transmutaba los datos reales en alias sintéticos contextualmente impecables: la dirección real `192.168.1.104` pasaba a ser `192.168.22.84`, y el correo `marta.sanchez@empresa.com` renacía como `mail000001@acme.com`, reempaquetando las cargas codificadas en su dialecto original o permitiendo exportar una copia en texto plano legible. Toda equivalencia quedaba sellada criptográficamente en una **bóveda `.lexi`** protegida con el mithril de **Argon2id** y **ChaCha20-Poly1305**.
+3. **La comunión con el oráculo:** Con su texto sanitizado pero estructuralmente perfecto, Aria lo transmitía a través del éter hacia los oráculos de la IA, dialogando en cualquiera de las seis lenguas de los pueblos digitales (inglés, español, francés, alemán, italiano o mandarín) de la Tierra Media. Siempre expectante para poder llegar al resto de las lenguas del orbe.
 4. **La respuesta del asistente:** El oráculo interpretaba la trama sin sospechar el velo de privacidad y respondía con lucidez matemática: *"La oscuridad surge del usuario user000001, cuyas credenciales colisionan al acceder al nodo IP000001 a través del puerto seguro 443"*.
 5. **Restauración biyectiva y retorno a la realidad:** Con el vaticinio en sus manos, Aria invocaba la función inversa de LexiShield. El motor leía la bóveda cifrada, desenrollaba los mapeos 1:1 y restituía instantáneamente en su estación de trabajo los nombres verdaderos, servidores reales y credenciales auténticas.
 
@@ -92,7 +92,7 @@ flowchart LR
    * **Sub-vista de auditoría y desglose:** Análisis no destructivo de entidades confidenciales agrupadas por categorías semánticas (Red 🌐, Identidad 🪪, Sistemas 🖥️ y Contacto/Claves 💳) con barra de distribución cromática y opción de omitir falsos positivos antes de guardarlos.
    * **Arrastrar y soltar (*drag & drop*) dividido:** Arrastra archivos individuales o carpetas sobre la zona izquierda para proteger o sobre la derecha para restaurar datos con la bóveda.
    * **Opciones integradas al soltar archivos:** Cuadro de diálogo unificado para configurar modo copia con sufijo, preservación estricta del original, tratamiento de cargas codificadas (`reencode`, `expand_clear`, `merge`, `off`) y la opción de **guardar una copia en texto plano decodificado con otro nombre** (desempaquetando Base64/Hex/URL o tramas SAP IDoc sin ofuscar).
-   * **Exportación en texto plano desde Studio:** Botón directo en la cabecera del editor para guardar el texto o cargas desempaquetadas en claro bajo una ruta personalizada.
+   * **Exportación en texto plano desde Transformación:** Botón directo en la cabecera del editor para guardar el texto o cargas desempaquetadas en claro bajo una ruta personalizada.
    * **Soporte y detección SAP IDoc:** Reconocimiento instantáneo en cabeceras y barra de estado de tramas SAP IDoc con delimitadores de control ASCII (`^A` campo, `^B` segmento, `^C` registro).
    * **Modo Markdown con protección automática:** Conmutador `[ Editor / Markdown ]` que dispara la protección automática y previsualiza el resultado estructurado.
    * **Auto-copiado conmutable:** Conmutador rápido (`📋` / `📄`) para copiar automáticamente el resultado de la transformación al portapapeles.
@@ -102,14 +102,14 @@ flowchart LR
 
 2. **Pares de tokens (biyectividad 1:1 y privacidad):**
    * Visualización y administración directa del diccionario activo de correspondencias en la bóveda.
-   * Campo de búsqueda y filtrado interactivo con botón `✕` de vaciado instantáneo.
-   * Permite añadir pares manuales personalizados, editar sustituciones y marcar tokens a **Omitir** (`=`) para evitar reemplazos indeseados.
+   * Campo de búsqueda, filtro de visibilidad (**Todos / Protegidos / Ignorados**) y ordenación clicable por cabeceras (**Tipo**, **Original**, **Protegido**) con accesibilidad completa por teclado (`aria-sort`).
+   * Permite añadir pares manuales personalizados, editar sustituciones con **validación estricta de unicidad**, y marcar/reactivar tokens a **Omitir** (`=`) de forma individual o en lote en una sola escritura de bóveda.
    * **Modo privacidad blindado:** Desenfoque automático de valores confidenciales en la tabla y en el modal de adición para compartir pantalla con total seguridad.
 
 3. **Bóvedas Lexi y copias de seguridad:**
-   * Creación, renombramiento, exportación e importación de contenedores criptográficos aislados (`.lexi`).
-   * Generación y restauración de copias de seguridad de perfil completas (**Backup LexiShield** y **Restaurar LexiShield**) comprimidas con **Bzip2** y opcionalmente cifradas con AES-256.
-   * **Arquitectura zero-knowledge:** Las bóvedas se protegen con contraseña maestra; la clave se deriva mediante **Argon2id** en memoria de sesión y los datos se sellan con **ChaCha20-Poly1305**.
+   * Creación, renombramiento, exportación, importación y gestión de contraseñas (**botón 🔑** para cifrar bóvedas sin contraseña o cambiar la contraseña actual) de contenedores criptográficos aislados (`.lexi`).
+   * Generación y restauración de copias de seguridad de perfil completas (**Backup LexiShield** y **Restaurar LexiShield**) comprimidas con **Bzip2** y opcionalmente cifradas con **Argon2id + ChaCha20-Poly1305**.
+   * **Arquitectura zero-knowledge y endurecimiento:** Las bóvedas se protegen con contraseña maestra (**Argon2id** + **ChaCha20-Poly1305**), zeroización en memoria (`zeroize`), permisos restrictivos `0700`/`0600` en Unix y validación anti *Path Traversal*.
 
 4. **Portapapeles (modo de monitorización continua):**
    * Monitorización continua en segundo plano del portapapeles (`Ctrl+C` / `Cmd+C`) activable con un clic (`Monitorizar` / `Detener`).
@@ -126,8 +126,8 @@ flowchart LR
    * Consola de telemetría y diagnóstico en vivo con niveles de filtrado (`INFO`, `WARN`, `ERROR`, `DEBUG`).
 
 ### Ergonomía visual, accesibilidad e internacionalización
-* **Multiidioma completo (i18n):** Interfaz 100% traducida en **Español**, **Inglés**, **Francés**, **Alemán**, **Italiano** y **Chino Mandarín** (con redacción natural en modo frase para español). Selector de idioma instantáneo en Opciones.
-* **Modo claro / modo oscuro:** Conmutador de tema con paleta de alto contraste acorde a los más exigentes estándares de diseño de interfaces.
+* **Multiidioma completo (i18n):** Interfaz 100% traducida en **Español**, **Inglés**, **Francés**, **Alemán**, **Italiano** y **Chino Mandarín** (con redacción natural en modo oración), incluyendo sincronización dinámica del título de ventana, filtros de diálogos de archivo y menú de la bandeja del sistema. Selector de idioma instantáneo en Opciones.
+* **Modo claro / modo oscuro y ajuste dinámico de ventana:** Conmutador de tema con paleta de alto contraste, ajuste automático de altura al monitor disponible y diálogos/toasts nativos accesibles (sin `alert()`/`confirm()` bloqueantes).
 * **Ayuda contextual integrada:** Manual navegable disponible en cualquier momento desde todas las pestañas con `?` o el botón de ayuda.
 * **Tarjetas de bienvenida e inducción:** Consejos de primer uso guiados y descartables de forma permanente.
 
@@ -135,7 +135,7 @@ flowchart LR
 
 ## Interfaz de línea de comandos (la CLI)
 
-El binario `lexishield` proporciona una interfaz por consola directa y eficiente. A diferencia de versiones anteriores, esta versión en Rust centraliza las operaciones en tres comandos principales.
+El binario `lexishield` proporciona una interfaz por consola directa y eficiente. Esta versión en Rust centraliza todas las operaciones en 7 subcomandos principales (`protect`, `restore`, `scan`, `watch`, `dict`, `config` y `completions`).
 
 ### Estructura general de comandos
 ```bash
@@ -144,6 +144,7 @@ lexishield [GLOBAL_OPTIONS] <COMMAND> [OPTIONS]
 
 # Opciones Globales:
 #  -v, --verbose    Activa el modo de depuración estructurada (Telemetría)
+#  --debug          Activa trazas de depuración ampliadas del motor
 #  --config <PATH>  Ruta a un archivo TOML de configuración personalizado
 #  --rules <PATH>   Ruta a un archivo TOML de reglas personalizadas
 #  --lang <LANG>    Idioma de la interfaz ('en', 'es', 'fr', 'de', 'it', 'zh')
@@ -256,7 +257,7 @@ lexishield watch --direction restore -m mapeos.lexi -p "MiContraseña123!"
 Gestiona diccionarios de mapeos (soporta tanto JSON plano como bóvedas cifradas):
 
 * **`lexishield dict list -m mapeos.lexi -p "pwd"`**: Lista todos los pares registrados en la bóveda.
-* **`lexishield dict add -o "usuario.real" -p "user0001" -m mapeos.lexi -p "pwd"`**: Inyecta un par en la bóveda.
+* **`lexishield dict add -o "usuario.real" --pseudonym "user0001" -m mapeos.lexi -p "pwd"`**: Inyecta un par en la bóveda.
 * **`lexishield dict clear -m mapeos.lexi -p "pwd"`**: Vacía el diccionario cifrado.
 
 ### 6. Comando: `config` (configuración y reglas TOML)
@@ -293,10 +294,10 @@ LexiShield garantiza pureza estricta de CLI (la telemetría se emite exclusivame
 
 ```bash
 # Procesar archivo por tubería a stdout
-cat access.log | lexishield obfuscate > access_safe.log
+cat access.log | lexishield protect > access_safe.log
 
 # Monitorizar en tiempo real un archivo de log continuo (streaming)
-tail -f /var/log/nginx/access.log | lexishield obfuscate -i -
+tail -f /var/log/nginx/access.log | lexishield protect -i -
 
 # Escanear datos enviados por echo
 echo "Contacto: soporte@empresa.com" | lexishield scan --stdin

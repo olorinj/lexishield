@@ -4,7 +4,7 @@
 //! sean ofuscados, preservando intactos los nombres de etiquetas (<tags>), nombres de atributos,
 //! entidades y declaraciones XML.
 
-use crate::engine::replacer::apply_single_pass_replacements_with_substring_keys;
+use crate::engine::replacer::CompiledReplacer;
 use crate::models::ObfuscationError;
 use quick_xml::events::{BytesCData, BytesStart, BytesText, Event};
 use quick_xml::reader::Reader;
@@ -62,9 +62,27 @@ impl XmlAdapter {
         strict_word_boundaries: bool,
         substring_keys: &HashSet<String>,
     ) -> Result<(String, usize), ObfuscationError> {
+        let replacer = CompiledReplacer::new_with_substring_keys(
+            replacement_map,
+            strict_word_boundaries,
+            substring_keys,
+        );
+        self.process_xml_with_replacer(text, &replacer)
+    }
+
+    /// Procesa un documento XML reutilizando un `CompiledReplacer` precompilado (O(N) por documento).
+    pub fn process_xml_with_replacer(
+        &self,
+        text: &str,
+        replacer: &CompiledReplacer,
+    ) -> Result<(String, usize), ObfuscationError> {
+        if replacer.is_empty() {
+            return Ok((text.to_string(), 0));
+        }
+
         let mut reader = Reader::from_str(text);
         reader.config_mut().trim_text(false);
-        let mut writer = Writer::new(Cursor::new(Vec::new()));
+        let mut writer = Writer::new(Cursor::new(Vec::with_capacity(text.len())));
         let mut buf = Vec::new();
         let mut total_replacements = 0;
 
@@ -80,12 +98,7 @@ impl XmlAdapter {
                         Ok(s) => s.into_owned(),
                         Err(e) => return Err(ObfuscationError::XmlError(e.to_string())),
                     };
-                    let (replaced_text, count) = apply_single_pass_replacements_with_substring_keys(
-                        &raw_str,
-                        replacement_map,
-                        strict_word_boundaries,
-                        substring_keys,
-                    );
+                    let (replaced_text, count) = replacer.replace(&raw_str);
                     total_replacements += count;
                     let escaped = quick_xml::escape::escape(&replaced_text);
                     writer
@@ -97,24 +110,14 @@ impl XmlAdapter {
                         Ok(s) => s,
                         Err(e) => return Err(ObfuscationError::XmlError(e.to_string())),
                     };
-                    let (replaced_text, count) = apply_single_pass_replacements_with_substring_keys(
-                        raw_str,
-                        replacement_map,
-                        strict_word_boundaries,
-                        substring_keys,
-                    );
+                    let (replaced_text, count) = replacer.replace(raw_str);
                     total_replacements += count;
                     writer
                         .write_event(Event::CData(BytesCData::new(&replaced_text)))
                         .map_err(|e| ObfuscationError::XmlError(e.to_string()))?;
                 }
                 Ok(Event::Start(e)) => {
-                    let (maybe_new, count) = Self::process_tag_attributes(
-                        &e,
-                        replacement_map,
-                        strict_word_boundaries,
-                        substring_keys,
-                    )?;
+                    let (maybe_new, count) = Self::process_tag_attributes(&e, replacer)?;
                     total_replacements += count;
                     let ev = match maybe_new {
                         Some(rebuilt) => Event::Start(rebuilt),
@@ -125,12 +128,7 @@ impl XmlAdapter {
                         .map_err(|err| ObfuscationError::XmlError(err.to_string()))?;
                 }
                 Ok(Event::Empty(e)) => {
-                    let (maybe_new, count) = Self::process_tag_attributes(
-                        &e,
-                        replacement_map,
-                        strict_word_boundaries,
-                        substring_keys,
-                    )?;
+                    let (maybe_new, count) = Self::process_tag_attributes(&e, replacer)?;
                     total_replacements += count;
                     let ev = match maybe_new {
                         Some(rebuilt) => Event::Empty(rebuilt),
@@ -142,13 +140,7 @@ impl XmlAdapter {
                 }
                 Ok(Event::Comment(c)) => {
                     if let Ok(raw_str) = std::str::from_utf8(&c) {
-                        let (replaced_text, count) =
-                            apply_single_pass_replacements_with_substring_keys(
-                                raw_str,
-                                replacement_map,
-                                strict_word_boundaries,
-                                substring_keys,
-                            );
+                        let (replaced_text, count) = replacer.replace(raw_str);
                         if count > 0 && !replaced_text.contains("--") {
                             total_replacements += count;
                             writer
@@ -187,9 +179,7 @@ impl XmlAdapter {
 
     fn process_tag_attributes(
         e: &BytesStart<'_>,
-        replacement_map: &HashMap<String, String>,
-        strict_word_boundaries: bool,
-        substring_keys: &HashSet<String>,
+        replacer: &CompiledReplacer,
     ) -> Result<(Option<BytesStart<'static>>, usize), ObfuscationError> {
         let raw_bytes = e.as_ref();
         let raw_str = std::str::from_utf8(raw_bytes)
@@ -266,12 +256,7 @@ impl XmlAdapter {
             } else {
                 let unescaped = quick_xml::escape::unescape(raw_val)
                     .map_err(|err| ObfuscationError::XmlError(err.to_string()))?;
-                let (replaced_val, count) = apply_single_pass_replacements_with_substring_keys(
-                    &unescaped,
-                    replacement_map,
-                    strict_word_boundaries,
-                    substring_keys,
-                );
+                let (replaced_val, count) = replacer.replace(&unescaped);
                 if count > 0 {
                     tag_replacements += count;
                     let esc = quick_xml::escape::escape(&replaced_val);

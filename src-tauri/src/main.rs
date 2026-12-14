@@ -70,7 +70,7 @@ fn inspect_and_decode_encoded(text: String) -> Result<DecodeInspectResult, Strin
 }
 
 #[tauri::command]
-fn obfuscate_content(
+async fn obfuscate_content(
     text: String,
     format_str: String,
     vault_path: Option<String>,
@@ -78,61 +78,67 @@ fn obfuscate_content(
     encoded_mode: Option<String>,
     merge_chunks: Option<bool>,
 ) -> Result<ObfuscateResponse, String> {
-    let mut config = load_config_with_rules(None, None);
-    if let Some(ref em) = encoded_mode {
-        config.general.encoded_payload_mode = EncodedPayloadMode::parse_opt(em);
-    }
-    if let Some(mc) = merge_chunks {
-        config.general.merge_encoded_chunks = mc;
-    }
-    let mut engine = ObfuscatorEngine::new(config);
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut config = load_config_with_rules(None, None);
+        if let Some(ref em) = encoded_mode {
+            config.general.encoded_payload_mode = EncodedPayloadMode::parse_opt(em);
+        }
+        if let Some(mc) = merge_chunks {
+            config.general.merge_encoded_chunks = mc;
+        }
+        let mut engine = ObfuscatorEngine::new(config);
 
-    // Si se pasa una bóveda previa, cargar los mapeos existentes
-    if let Some(ref path_str) = vault_path {
-        let p = Path::new(path_str);
-        if p.exists() {
-            let existing = load_mappings_auto(p, password.as_deref()).map_err(|e| e.to_string())?;
-            engine
-                .manager
-                .load_mappings(existing)
+        // Si se pasa una bóveda previa, cargar los mapeos existentes
+        if let Some(ref path_str) = vault_path {
+            let p = Path::new(path_str);
+            if p.exists() {
+                let existing =
+                    load_mappings_auto(p, password.as_deref()).map_err(|e| e.to_string())?;
+                engine
+                    .manager
+                    .load_mappings(existing)
+                    .map_err(|e| e.to_string())?;
+            }
+        }
+
+        // Escanear y registrar nuevos mapeos
+        engine
+            .scan_and_register_mappings(&text)
+            .map_err(|e| e.to_string())?;
+
+        let format = parse_format(&format_str);
+        let (obfuscated, report) = engine
+            .obfuscate_text(&text, format)
+            .map_err(|e| e.to_string())?;
+        let all_mappings = engine.manager.get_mappings();
+
+        // Guardar en la bóveda si se especificó ruta
+        if let Some(ref path_str) = vault_path {
+            let p = Path::new(path_str);
+            save_mappings_auto(p, &all_mappings, password.as_deref())
                 .map_err(|e| e.to_string())?;
         }
-    }
 
-    // Escanear y registrar nuevos mapeos
-    engine
-        .scan_and_register_mappings(&text)
-        .map_err(|e| e.to_string())?;
+        log::info!(
+            "Studio: Texto ofuscado con éxito (formato: '{}', tokens reemplazados: {}, tiempo: {:.1} ms, bóveda: '{}')",
+            format_str,
+            report.replacements_applied,
+            report.elapsed_ms,
+            vault_path.as_deref().unwrap_or("ninguna")
+        );
 
-    let format = parse_format(&format_str);
-    let (obfuscated, report) = engine
-        .obfuscate_text(&text, format)
-        .map_err(|e| e.to_string())?;
-    let all_mappings = engine.manager.get_mappings();
-
-    // Guardar en la bóveda si se especificó ruta
-    if let Some(ref path_str) = vault_path {
-        let p = Path::new(path_str);
-        save_mappings_auto(p, &all_mappings, password.as_deref()).map_err(|e| e.to_string())?;
-    }
-
-    log::info!(
-        "Studio: Texto ofuscado con éxito (formato: '{}', tokens reemplazados: {}, tiempo: {:.1} ms, bóveda: '{}')",
-        format_str,
-        report.replacements_applied,
-        report.elapsed_ms,
-        vault_path.as_deref().unwrap_or("ninguna")
-    );
-
-    Ok(ObfuscateResponse {
-        obfuscated_text: obfuscated,
-        report,
-        mappings: all_mappings,
+        Ok(ObfuscateResponse {
+            obfuscated_text: obfuscated,
+            report,
+            mappings: all_mappings,
+        })
     })
+    .await
+    .map_err(|e| format!("Error interno en hilo de trabajo: {e}"))?
 }
 
 #[tauri::command]
-fn deobfuscate_content(
+async fn deobfuscate_content(
     text: String,
     format_str: String,
     vault_path: Option<String>,
@@ -141,51 +147,55 @@ fn deobfuscate_content(
     encoded_mode: Option<String>,
     merge_chunks: Option<bool>,
 ) -> Result<DeobfuscateResponse, String> {
-    let mut config = load_config_with_rules(None, None);
-    if let Some(ref em) = encoded_mode {
-        config.general.encoded_payload_mode = EncodedPayloadMode::parse_opt(em);
-    }
-    if let Some(mc) = merge_chunks {
-        config.general.merge_encoded_chunks = mc;
-    }
-    let mut engine = ObfuscatorEngine::new(config);
-
-    if let Some(mappings) = custom_mappings {
-        engine
-            .manager
-            .load_mappings(mappings)
-            .map_err(|e| e.to_string())?;
-    } else if let Some(ref path_str) = vault_path {
-        let p = Path::new(path_str);
-        if !p.exists() {
-            return Err("El archivo de bóveda o mapeos no existe".to_string());
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut config = load_config_with_rules(None, None);
+        if let Some(ref em) = encoded_mode {
+            config.general.encoded_payload_mode = EncodedPayloadMode::parse_opt(em);
         }
-        let loaded = load_mappings_auto(p, password.as_deref()).map_err(|e| e.to_string())?;
-        engine
-            .manager
-            .load_mappings(loaded)
+        if let Some(mc) = merge_chunks {
+            config.general.merge_encoded_chunks = mc;
+        }
+        let mut engine = ObfuscatorEngine::new(config);
+
+        if let Some(mappings) = custom_mappings {
+            engine
+                .manager
+                .load_mappings(mappings)
+                .map_err(|e| e.to_string())?;
+        } else if let Some(ref path_str) = vault_path {
+            let p = Path::new(path_str);
+            if !p.exists() {
+                return Err("El archivo de bóveda o mapeos no existe".to_string());
+            }
+            let loaded = load_mappings_auto(p, password.as_deref()).map_err(|e| e.to_string())?;
+            engine
+                .manager
+                .load_mappings(loaded)
+                .map_err(|e| e.to_string())?;
+        } else {
+            return Err("Se requiere una bóveda o lista de mapeos para desofuscar".to_string());
+        }
+
+        let format = parse_format(&format_str);
+        let (deobfuscated, report) = engine
+            .deobfuscate_text(&text, format)
             .map_err(|e| e.to_string())?;
-    } else {
-        return Err("Se requiere una bóveda o lista de mapeos para desofuscar".to_string());
-    }
 
-    let format = parse_format(&format_str);
-    let (deobfuscated, report) = engine
-        .deobfuscate_text(&text, format)
-        .map_err(|e| e.to_string())?;
+        log::info!(
+            "Studio: Texto desofuscado (formato: '{}', tokens restaurados: {}, tiempo: {:.1} ms, bóveda: '{}')",
+            format_str,
+            report.replacements_applied,
+            report.elapsed_ms,
+            vault_path.as_deref().unwrap_or("memoria")
+        );
 
-    log::info!(
-        "Studio: Texto desofuscado (formato: '{}', tokens restaurados: {}, tiempo: {:.1} ms, bóveda: '{}')",
-        format_str,
-        report.replacements_applied,
-        report.elapsed_ms,
-        vault_path.as_deref().unwrap_or("memoria")
-    );
-
-    Ok(DeobfuscateResponse {
-        deobfuscated_text: deobfuscated,
-        report,
+        Ok(DeobfuscateResponse {
+            deobfuscated_text: deobfuscated,
+            report,
+        })
     })
+    .await
+    .map_err(|e| format!("Error interno en hilo de trabajo: {e}"))?
 }
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -199,57 +209,61 @@ pub struct ScanAuditResponse {
 }
 
 #[tauri::command]
-fn scan_content(
+async fn scan_content(
     content: String,
     vault_path: Option<String>,
     password: Option<String>,
     encoded_mode: Option<String>,
 ) -> Result<ScanAuditResponse, String> {
-    let mut config = load_config_with_rules(None, None);
-    if let Some(ref em) = encoded_mode {
-        config.general.encoded_payload_mode = EncodedPayloadMode::parse_opt(em);
-    }
-    let mut engine = ObfuscatorEngine::new(config);
-
-    if let Some(ref vp) = vault_path
-        && !vp.trim().is_empty()
-    {
-        let v_path = Path::new(vp);
-        if v_path.exists()
-            && let Ok(existing) = load_mappings_auto(v_path, password.as_deref())
-        {
-            let _ = engine.manager.load_mappings(existing);
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut config = load_config_with_rules(None, None);
+        if let Some(ref em) = encoded_mode {
+            config.general.encoded_payload_mode = EncodedPayloadMode::parse_opt(em);
         }
-    }
+        let mut engine = ObfuscatorEngine::new(config);
 
-    let detected = engine
-        .scan_and_register_mappings(&content)
-        .map_err(|e| e.to_string())?;
-    let total = detected.len();
+        if let Some(ref vp) = vault_path
+            && !vp.trim().is_empty()
+        {
+            let v_path = Path::new(vp);
+            if v_path.exists()
+                && let Ok(existing) = load_mappings_auto(v_path, password.as_deref())
+            {
+                let _ = engine.manager.load_mappings(existing);
+            }
+        }
 
-    let mut summary = std::collections::HashMap::new();
-    for m in &detected {
-        *summary.entry(m.detector_type.to_string()).or_insert(0) += 1;
-    }
+        let detected = engine
+            .scan_and_register_mappings(&content)
+            .map_err(|e| e.to_string())?;
+        let total = detected.len();
 
-    let items: Vec<DetectedItem> = detected
-        .into_iter()
-        .map(|m| DetectedItem {
-            original: m.original,
-            pseudonym: m.pseudonym,
-            detector_type: m.detector_type.to_string(),
-            omitted: m.omitted,
+        let mut summary = std::collections::HashMap::new();
+        for m in &detected {
+            *summary.entry(m.detector_type.to_string()).or_insert(0) += 1;
+        }
+
+        let items: Vec<DetectedItem> = detected
+            .into_iter()
+            .map(|m| DetectedItem {
+                original: m.original,
+                pseudonym: m.pseudonym,
+                detector_type: m.detector_type.to_string(),
+                omitted: m.omitted,
+            })
+            .collect();
+
+        Ok(ScanAuditResponse {
+            files_scanned: 1,
+            files_ignored: 0,
+            total_entities: total,
+            items,
+            summary_by_type: summary,
+            path_analyzed: "[Texto copiado]".to_string(),
         })
-        .collect();
-
-    Ok(ScanAuditResponse {
-        files_scanned: 1,
-        files_ignored: 0,
-        total_entities: total,
-        items,
-        summary_by_type: summary,
-        path_analyzed: "[Texto copiado]".to_string(),
     })
+    .await
+    .map_err(|e| format!("Error interno en hilo de trabajo: {e}"))?
 }
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -553,10 +567,9 @@ fn process_file_command(
     merge_chunks: Option<bool>,
 ) -> Result<ObfuscationReport, String> {
     if !force_resources.unwrap_or(false)
-        && let Ok(bytes) = std::fs::read(&input_path)
         && let Ok(metrics) =
-            lexishield::format_adapters::office_adapter::OfficeAdapter::inspect_zip_resources(
-                &bytes,
+            lexishield::format_adapters::office_adapter::OfficeAdapter::inspect_zip_resources_from_path(
+                Path::new(&input_path),
             )
         && metrics.requires_warning
     {
@@ -919,8 +932,7 @@ async fn scan_directory_command(
                             });
 
                             if last_emit.elapsed().as_millis() >= 250 {
-                                let items_to_send = accumulated_new_items.clone();
-                                accumulated_new_items.clear();
+                                let items_to_send = std::mem::take(&mut accumulated_new_items);
                                 let _ = app_clone.emit(
                                     "scan-progress",
                                     ScanProgressPayload {
@@ -937,7 +949,7 @@ async fn scan_directory_command(
 
                     if engine.scan_file_with_cb(path, Some(&mut cb)).is_ok() {
                         files_scanned += 1;
-                        let entities_now = engine.manager.get_mappings().len();
+                        let entities_now = engine.manager.count();
                         scan_cache.record_file(path, current_rules_hash, entities_now);
                         log::info!(
                             "Analizado: {} (Total entidades: {})",
@@ -953,14 +965,13 @@ async fn scan_directory_command(
                     }
 
                     if last_emit.elapsed().as_millis() >= 250 {
-                        let items_to_send = accumulated_new_items.clone();
-                        accumulated_new_items.clear();
+                        let items_to_send = std::mem::take(&mut accumulated_new_items);
                         let _ = app.emit(
                             "scan-progress",
                             ScanProgressPayload {
                                 current_file: path_str.clone(),
                                 files_scanned,
-                                entities_found: engine.manager.get_mappings().len(),
+                                entities_found: engine.manager.count(),
                                 new_items: items_to_send,
                             },
                         );
@@ -979,7 +990,7 @@ async fn scan_directory_command(
             "Escaneo completado".to_string()
         };
 
-        let entities_found = engine.manager.get_mappings().len();
+        let entities_found = engine.manager.count();
 
         if let Ok(mut status) = get_current_scan_status().lock() {
             status.is_scanning = false;
@@ -1214,9 +1225,8 @@ fn update_mapping_pair(
         }
     }
     log::info!(
-        "Pares: Actualizado par de tokens en bóveda '{}' ('{}' -> '{}', detector: '{}', omitido: {})",
+        "Pares: Actualizado par de tokens en bóveda '{}' ([REDACTED] -> '{}', detector: '{}', omitido: {})",
         vault_path,
-        original,
         pseudonym,
         det_type,
         omitted
@@ -1242,6 +1252,102 @@ fn update_mapping_pair(
             omitted: m.omitted,
         })
         .collect())
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct BatchPairUpdate {
+    pub original: String,
+    pub pseudonym: String,
+    pub detector_type: Option<String>,
+}
+
+#[tauri::command]
+async fn batch_update_mapping_pairs(
+    vault_path: String,
+    password: Option<String>,
+    updates: Vec<BatchPairUpdate>,
+) -> Result<Vec<DetectedItem>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let p = Path::new(&vault_path);
+        let mut mappings = if p.exists() {
+            load_mappings_auto(p, password.as_deref()).map_err(|e| e.to_string())?
+        } else {
+            Vec::new()
+        };
+
+        for upd in updates {
+            let omitted = upd.pseudonym == "=";
+            if !omitted
+                && mappings.iter().any(|m| {
+                    m.original != upd.original && !m.omitted && m.pseudonym == upd.pseudonym
+                })
+            {
+                return Err(format!(
+                    "La sustitución '{}' ya está asignada a otro valor original. Cada valor protegido debe ser único.",
+                    upd.pseudonym
+                ));
+            }
+            let det_type = upd
+                .detector_type
+                .map(|t| t.parse().unwrap_or(DetectorType::Custom(t)))
+                .unwrap_or(DetectorType::GenericToken);
+
+            let mut found = false;
+            for m in &mut mappings {
+                if m.original == upd.original {
+                    m.pseudonym = upd.pseudonym.clone();
+                    m.omitted = omitted;
+                    m.detector_type = det_type.clone();
+                    found = true;
+                    break;
+                }
+            }
+            if !found {
+                mappings.push(Mapping {
+                    original: upd.original,
+                    pseudonym: upd.pseudonym,
+                    detector_type: det_type,
+                    omitted,
+                });
+            }
+        }
+
+        log::info!(
+            "Pares: Actualización en lote completada en bóveda '{}' (total pares: {})",
+            vault_path,
+            mappings.len()
+        );
+
+        save_mappings_auto(p, &mappings, password.as_deref()).map_err(|e| e.to_string())?;
+
+        Ok(mappings
+            .into_iter()
+            .map(|m| DetectedItem {
+                original: m.original,
+                pseudonym: m.pseudonym,
+                detector_type: m.detector_type.to_string(),
+                omitted: m.omitted,
+            })
+            .collect())
+    })
+    .await
+    .map_err(|e| format!("Error interno en hilo de trabajo: {e}"))?
+}
+
+struct TrayMenuState {
+    show_item: tauri::menu::MenuItem<tauri::Wry>,
+    quit_item: tauri::menu::MenuItem<tauri::Wry>,
+}
+
+#[tauri::command]
+fn update_tray_labels(
+    state: tauri::State<'_, TrayMenuState>,
+    show_label: String,
+    quit_label: String,
+) -> Result<(), String> {
+    let _ = state.show_item.set_text(&show_label);
+    let _ = state.quit_item.set_text(&quit_label);
+    Ok(())
 }
 
 #[tauri::command]
@@ -1436,6 +1542,19 @@ fn main() {
                 if let Ok(icon) = tauri::image::Image::from_bytes(include_bytes!("../icons/128x128.png")) {
                     let _ = window.set_icon(icon);
                 }
+                // Clamping dinámico de altura de ventana respecto a la pantalla actual:
+                // min(800, screen_height - 100px) para evitar recortes en portátiles 768p
+                if let Ok(Some(monitor)) = window.current_monitor() {
+                    let scale = monitor.scale_factor().max(1.0);
+                    let screen_h_logical = (monitor.size().height as f64 / scale).round() as u32;
+                    let screen_w_logical = (monitor.size().width as f64 / scale).round() as u32;
+                    let clamped_h = 800u32.min(screen_h_logical.saturating_sub(100)).max(540);
+                    let clamped_w = 1200u32.min(screen_w_logical.saturating_sub(60)).max(900);
+                    let _ = window.set_size(tauri::Size::Logical(tauri::LogicalSize::new(
+                        f64::from(clamped_w),
+                        f64::from(clamped_h),
+                    )));
+                }
                 #[cfg(target_os = "linux")]
                 {
                     // En Wayland (KDE Plasma/GNOME), el servidor de ventanas resuelve el icono
@@ -1463,6 +1582,10 @@ fn main() {
             let quit_i = tauri::menu::MenuItem::with_id(app, "tray_quit", "Salir de LexiShield", true, None::<&str>)?;
             let show_i = tauri::menu::MenuItem::with_id(app, "tray_show", "Mostrar LexiShield", true, None::<&str>)?;
             let tray_menu = tauri::menu::Menu::with_items(app, &[&show_i, &quit_i])?;
+            app.manage(TrayMenuState {
+                show_item: show_i.clone(),
+                quit_item: quit_i.clone(),
+            });
 
             if let Ok(tray_icon) = tauri::image::Image::from_bytes(include_bytes!("../icons/32x32.png")) {
                 let _tray = tauri::tray::TrayIconBuilder::new()
@@ -1569,6 +1692,8 @@ fn main() {
             create_backup_file,
             restore_backup_file,
             update_mapping_pair,
+            batch_update_mapping_pairs,
+            update_tray_labels,
             delete_mapping_pairs,
             get_system_clipboard,
             set_system_clipboard,

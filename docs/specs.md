@@ -41,7 +41,7 @@ flowchart TD
     subgraph Engine ["3. Motor Central LexiShield"]
         SEMANTIC["Detectores Semánticos
         (IPv4, IPv6, Email, SID, Tarjetas, DNI, Custom)"]
-        VAULT["Bóveda Inyectiva Cifrada (.lexi / AES-GCM)"]
+        VAULT["Bóveda Inyectiva Cifrada (.lexi / Argon2id + ChaCha20-Poly1305)"]
     end
 
     subgraph Reconstructor ["4. Capa de Reconstrucción & Reempaquetado"]

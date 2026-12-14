@@ -8,8 +8,8 @@ El software en Rust se divide en capas modulares bien delimitadas:
 
 * **Presentación (CLI):** Gestiona los argumentos por consola mediante `clap`, proporcionando una experiencia rápida y ergonómica.
 * **Motor de ejecución (Engine):** Procesa flujos de datos estructurados. Separa la lógica de reemplazo semántico, gestionando el diccionario en un archivo local JSON o en memoria.
-* **Validadores y detectores (Detectors):** Módulos altamente especializados (`network.rs`, `identity.rs`, `o365.rs`, `windows.rs`) que actúan como núcleo de clasificación, detectando tipos de datos e invocando sus respectivas reglas de validación y generación sintética.
-* **Formateadores (Format Adapters):** Soporte nativo y estructurado para adaptar inteligentemente la lectura y escritura según el tipo de archivo (Logs crudos, JSON, XML).
+* **Validadores y detectores (Detectors):** Módulos altamente especializados (`network.rs`, `identity.rs`, `o365.rs`, `windows.rs`, `secrets_and_paths.rs`) que actúan como núcleo de clasificación, detectando tipos de datos e invocando sus respectivas reglas de validación y generación sintética.
+* **Formateadores (Format Adapters):** Soporte nativo y estructurado para adaptar inteligentemente la lectura y escritura según el tipo de archivo (Logs crudos, JSON/NDJSON, XML, Office OpenXML y SAP IDoc en `idoc_adapter.rs`), compilando `CompiledReplacer` una sola vez por documento.
 
 ---
 
@@ -64,7 +64,7 @@ sequenceDiagram
 
 ### Tratamiento de caracteres especiales y formatos estructurados (XML, JSON, SIEM)
 
-Para que LexiShield funcione correctamente sin importar cómo estén estructurados los archivos, la versión de Rust implementa adaptadores de formato (`json_adapter`, `xml_adapter`, `log_adapter`, `office_adapter`). 
+Para que LexiShield funcione correctamente sin importar cómo estén estructurados los archivos, la versión de Rust implementa adaptadores de formato (`json_adapter`, `xml_adapter`, `log_adapter`, `office_adapter`, `idoc_adapter`). 
 
 Cuando se analiza un archivo JSON o XML, el sistema no escanea ciegamente todo el texto rompiendo la estructura de etiquetas. En su lugar, analiza semánticamente los campos de datos y ofusca su contenido preservando estrictamente el esqueleto y la sintaxis del archivo original.
 
@@ -152,7 +152,7 @@ Cumpliendo con la regla 5 de arquitectura (*Universal Logging & Observability*),
 Para asegurar la estabilidad absoluta ante cualquier entrada (basura, archivos binarios corrompidos disfrazados de texto, payloads de inyección regex), el motor central y todos sus parsers han sido instrumentados para pruebas de penetración (Fuzz Testing) utilizando `cargo fuzz` y LLVM libFuzzer. Esto garantiza matemáticamente que el motor de protección de LexiShield no crasheará (panic) y operará dentro de límites controlados de memoria, proporcionando un nivel de software resiliente apto para análisis de logs forenses.
 
 ### Suite de pruebas y cobertura de código (cargo-tarpaulin)
-La base de código incluye una suite integral de **54 pruebas automatizadas** (40 pruebas unitarias por componente, 10 pruebas de integración de extremo a extremo y 4 pruebas adversarias de seguridad en `tests/security_tests.rs`) que cubren:
+La base de código incluye una suite integral de **80 pruebas unitarias** más pruebas de integración de extremo a extremo y pruebas adversarias de seguridad en `tests/security_tests.rs` que cubren:
 * Validación de algoritmos de suma de comprobación (Luhn para tarjetas de crédito, módulo 23 para DNI/NIE español).
 * Preservación de sintaxis y claves en JSON, etiquetas XML y contenedores Office OpenXML.
 * Inyectividad estricta y detección de colisiones de mapeos.

@@ -86,23 +86,21 @@ impl ObfuscatorEngine {
     ) -> Result<Vec<Mapping>, ObfuscationError> {
         let mut contextual_mappings = Vec::new();
 
-        // Si el contenido es JSON válido, extraer primero los mapeos guiados por clave/ruta
-        if crate::format_adapters::json_adapter::JsonAdapter::is_valid_json(content) {
-            let json_stream =
-                crate::format_adapters::json_adapter::JsonAdapter::parse_json_stream(content);
-            for json_val in &json_stream {
-                let extracted = self.format_orchestrator.json.extract_contextual_mappings(
-                    json_val,
-                    &self.detectors.hostname,
-                    &self.detectors.sid,
-                    &self.detectors.domain,
-                );
-                for m in extracted {
-                    if let Some(ref mut cb) = on_found {
-                        cb(&m);
-                    }
-                    contextual_mappings.push(m);
+        // Si el contenido es JSON válido, extraer primero los mapeos guiados por clave/ruta en una sola pasada
+        let json_stream =
+            crate::format_adapters::json_adapter::JsonAdapter::parse_json_stream(content);
+        for json_val in &json_stream {
+            let extracted = self.format_orchestrator.json.extract_contextual_mappings(
+                json_val,
+                &self.detectors.hostname,
+                &self.detectors.sid,
+                &self.detectors.domain,
+            );
+            for m in extracted {
+                if let Some(ref mut cb) = on_found {
+                    cb(&m);
                 }
+                contextual_mappings.push(m);
             }
         }
 
