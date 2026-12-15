@@ -28,10 +28,11 @@ pub struct ObfuscatorEngine {
 
 impl ObfuscatorEngine {
     pub fn new(config: LexiConfig) -> Self {
-        let detectors = DetectorRegistry::with_options(
+        let detectors = DetectorRegistry::with_full_options(
             &config.custom_rules,
             &config.ignore.ignored_domains,
             config.ignore.ignore_netmasks,
+            &config.contextual_keys,
         );
         Self {
             config,
@@ -104,6 +105,19 @@ impl ObfuscatorEngine {
             }
         }
 
+        // Extraer mapeos contextuales en logs (KVP/Logfmt/CEF), XML y YAML (ej. user="DATOS")
+        for m in self.detectors.contextual_kv.extract_mappings(content) {
+            if self.manager.contains_original(&m.original)
+                || self.manager.has_pseudonym(&m.original)
+            {
+                continue;
+            }
+            if let Some(ref mut cb) = on_found {
+                cb(&m);
+            }
+            contextual_mappings.push(m);
+        }
+
         // Registrar automáticamente el nombre de usuario local del sistema si aparece en el contenido
         if let Some(sys_user) = crate::config::get_system_username()
             && content.contains(&sys_user)
@@ -127,15 +141,33 @@ impl ObfuscatorEngine {
             newly_added = self.manager.load_mappings(contextual_mappings)?;
         }
 
-        let mut detected = self.detectors.scan_text(
+        // Recopilar tokens activos (originales y pseudónimos) ya presentes en la bóveda
+        // para habilitar ofuscación parcial inteligente en rutas de disco y URLs.
+        let mut known_tokens: std::collections::HashSet<String> = std::collections::HashSet::new();
+        for m in self.manager.get_mappings() {
+            if !m.omitted && m.pseudonym != "=" {
+                if m.original.len() >= 3 {
+                    known_tokens.insert(m.original);
+                }
+                if m.pseudonym.len() >= 3 {
+                    known_tokens.insert(m.pseudonym);
+                }
+            }
+        }
+
+        let mut detected = self.detectors.scan_text_with_known_tokens(
             content,
             &self.config.detector_priority_order,
             self.config.min_token_length(),
+            &known_tokens,
             match &mut on_found {
                 Some(f) => Some(&mut **f),
                 None => None,
             },
         );
+
+        // Evitar doble ofuscación si un fragmento detectado ya es un pseudónimo activo de la bóveda
+        detected.retain(|m| !self.manager.has_pseudonym(&m.original));
 
         // Garantizar que ningún seudónimo colisione con mapeos previamente registrados en el manager
         for m in &mut detected {

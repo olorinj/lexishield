@@ -1,5 +1,6 @@
 //! Registro y orquestador de detectores de patrones de LexiShield.
 
+pub mod contextual_kv;
 pub mod custom;
 pub mod guid;
 pub mod identity;
@@ -8,8 +9,10 @@ pub mod o365;
 pub mod secrets_and_paths;
 pub mod windows;
 
+use crate::config::ContextualKeysConfig;
 use crate::models::{DetectorType, Mapping};
 use crate::stopwords::is_protected_word;
+use contextual_kv::ContextualKvDetector;
 use custom::{CompiledCustomRule, CustomRule};
 use guid::GuidDetector;
 use identity::{CreditCardDetector, SpanishDniNieDetector, TelephoneDetector};
@@ -47,6 +50,7 @@ pub struct DetectorRegistry {
     pub o365_subject: O365SubjectDetector,
     pub o365_server: O365OriginatingServerDetector,
     pub attachment: AttachmentFileNameDetector,
+    pub contextual_kv: ContextualKvDetector,
     pub custom_rules: Vec<CompiledCustomRule>,
     pub ignored_domains: HashSet<String>,
 }
@@ -77,6 +81,20 @@ impl DetectorRegistry {
         custom_rules: &[CustomRule],
         ignored_domains: &[String],
         ignore_netmasks: bool,
+    ) -> Self {
+        Self::with_full_options(
+            custom_rules,
+            ignored_domains,
+            ignore_netmasks,
+            &ContextualKeysConfig::default(),
+        )
+    }
+
+    pub fn with_full_options(
+        custom_rules: &[CustomRule],
+        ignored_domains: &[String],
+        ignore_netmasks: bool,
+        contextual_keys: &ContextualKeysConfig,
     ) -> Self {
         let mut compiled = Vec::new();
         for r in custom_rules {
@@ -125,6 +143,7 @@ impl DetectorRegistry {
             o365_subject: O365SubjectDetector::new(),
             o365_server: O365OriginatingServerDetector::new(),
             attachment: AttachmentFileNameDetector::new(),
+            contextual_kv: ContextualKvDetector::from_config(contextual_keys),
             custom_rules: compiled,
             ignored_domains: ignored_set,
         }
@@ -227,12 +246,82 @@ impl DetectorRegistry {
         }
     }
 
+    /// Comprueba si un token conocido aparece dentro de `haystack` respetando límites de segmento/palabra.
+    fn contains_token_at_segment_boundary(haystack: &str, token: &str) -> bool {
+        if token.len() < 3 || token.len() >= haystack.len() {
+            return false;
+        }
+        let bytes = haystack.as_bytes();
+        let mut search_from = 0;
+        while let Some(rel_idx) = haystack[search_from..].find(token) {
+            let start = search_from + rel_idx;
+            let end = start + token.len();
+            let prev_ok = start == 0 || {
+                let b = bytes[start - 1];
+                !(b.is_ascii_alphanumeric() || b == b'_')
+            };
+            let next_ok = end == bytes.len() || {
+                let b = bytes[end];
+                !(b.is_ascii_alphanumeric() || b == b'_')
+            };
+            if prev_ok && next_ok {
+                return true;
+            }
+            search_from = start + 1;
+            while search_from < haystack.len() && !haystack.is_char_boundary(search_from) {
+                search_from += 1;
+            }
+        }
+        false
+    }
+
+    /// Determina si una ruta de disco o ruta web contiene partes que ya tienen mapeo conocido
+    /// (original o pseudónimo en la bóveda) o entidades internas (IP/correo) para preferir
+    /// la ofuscación parcial preservando la estructura legible de la ruta.
+    fn should_use_partial_path_obfuscation(
+        &self,
+        path_candidate: &str,
+        known_tokens: &HashSet<String>,
+    ) -> bool {
+        if known_tokens
+            .iter()
+            .any(|tok| Self::contains_token_at_segment_boundary(path_candidate, tok))
+        {
+            return true;
+        }
+        if !self.ipv4.find_matches(path_candidate).is_empty()
+            || !self.email.find_matches(path_candidate).is_empty()
+        {
+            return true;
+        }
+        false
+    }
+
     /// Escanea el texto aplicando primero reglas personalizadas y luego los detectores en el orden de prioridad.
     pub fn scan_text(
         &self,
         text: &str,
         priority_order: &[DetectorType],
         min_token_len: usize,
+        on_found: Option<&mut dyn FnMut(&Mapping)>,
+    ) -> Vec<Mapping> {
+        self.scan_text_with_known_tokens(
+            text,
+            priority_order,
+            min_token_len,
+            &HashSet::new(),
+            on_found,
+        )
+    }
+
+    /// Variante de `scan_text` consciente de los tokens ya mapeados en la bóveda (originales y pseudónimos)
+    /// para habilitar ofuscación parcial inteligente en rutas de disco y URLs.
+    pub fn scan_text_with_known_tokens(
+        &self,
+        text: &str,
+        priority_order: &[DetectorType],
+        min_token_len: usize,
+        known_tokens: &HashSet<String>,
         mut on_found: Option<&mut dyn FnMut(&Mapping)>,
     ) -> Vec<Mapping> {
         let mut found_mappings: Vec<Mapping> = Vec::new();
@@ -322,6 +411,17 @@ impl DetectorRegistry {
                 }
 
                 let candidate = matched_str.trim();
+
+                // Rutas híbridas inteligentes: si una ruta contiene partes ya mapeadas (original o pseudónimo)
+                // o entidades internas (IP/correo), NO reclamar la ruta completa para permitir ofuscación parcial.
+                if matches!(dtype, DetectorType::FilePath)
+                    && self.should_use_partial_path_obfuscation(candidate, known_tokens)
+                {
+                    log::debug!(
+                        "Ruta '{candidate}' delegada a ofuscación parcial por contener tokens/entidades conocidos"
+                    );
+                    continue;
+                }
 
                 // Salvaguardas: Longitud mínima y palabras protegidas
                 if candidate.len() < min_token_len && matches!(dtype, DetectorType::GenericToken) {

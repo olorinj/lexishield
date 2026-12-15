@@ -611,6 +611,136 @@ fn default_priority_order() -> Vec<DetectorType> {
     ]
 }
 
+/// Configuración de detección contextual por clave en logs (KVP), XML y YAML.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ContextualKeysConfig {
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+
+    #[serde(default = "default_identity_keys")]
+    pub identity_keys: Vec<String>,
+
+    #[serde(default = "default_secret_keys")]
+    pub secret_keys: Vec<String>,
+
+    #[serde(default = "default_infra_keys")]
+    pub infra_keys: Vec<String>,
+
+    #[serde(default = "default_org_keys")]
+    pub org_keys: Vec<String>,
+
+    #[serde(default = "default_ignored_kv_values")]
+    pub ignored_values: Vec<String>,
+}
+
+fn default_identity_keys() -> Vec<String> {
+    [
+        "user",
+        "username",
+        "user_name",
+        "userid",
+        "user_id",
+        "login",
+        "uid",
+        "account",
+        "owner",
+        "author",
+        "suser",
+        "duser",
+        "targetusername",
+        "subjectusername",
+    ]
+    .into_iter()
+    .map(String::from)
+    .collect()
+}
+
+fn default_secret_keys() -> Vec<String> {
+    [
+        "password",
+        "passwd",
+        "pwd",
+        "pass",
+        "secret",
+        "token",
+        "apikey",
+        "api_key",
+        "api_token",
+        "auth_token",
+        "bearer",
+        "credential",
+        "private_key",
+        "db_pass",
+        "db_password",
+    ]
+    .into_iter()
+    .map(String::from)
+    .collect()
+}
+
+fn default_infra_keys() -> Vec<String> {
+    [
+        "host",
+        "hostname",
+        "server",
+        "computer",
+        "workstation",
+        "node",
+        "domain",
+        "fqdn",
+        "db_host",
+        "database",
+        "schema",
+    ]
+    .into_iter()
+    .map(String::from)
+    .collect()
+}
+
+fn default_org_keys() -> Vec<String> {
+    [
+        "client",
+        "customer",
+        "tenant",
+        "org",
+        "organization",
+        "company",
+    ]
+    .into_iter()
+    .map(String::from)
+    .collect()
+}
+
+fn default_ignored_kv_values() -> Vec<String> {
+    [
+        "root",
+        "system",
+        "nobody",
+        "anonymous",
+        "guest",
+        "localhost",
+        "nt authority",
+        "builtin",
+        "workgroup",
+    ]
+    .into_iter()
+    .map(String::from)
+    .collect()
+}
+
+impl Default for ContextualKeysConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            identity_keys: default_identity_keys(),
+            secret_keys: default_secret_keys(),
+            infra_keys: default_infra_keys(),
+            org_keys: default_org_keys(),
+            ignored_values: default_ignored_kv_values(),
+        }
+    }
+}
+
 /// Configuración global del motor LexiShield.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LexiConfig {
@@ -626,6 +756,9 @@ pub struct LexiConfig {
     #[serde(default)]
     pub gui: GuiConfig,
 
+    #[serde(default)]
+    pub contextual_keys: ContextualKeysConfig,
+
     #[serde(default = "default_priority_order")]
     pub detector_priority_order: Vec<DetectorType>,
 
@@ -640,6 +773,7 @@ impl Default for LexiConfig {
             vault: VaultConfig::default(),
             ignore: IgnoreConfig::default(),
             gui: GuiConfig::default(),
+            contextual_keys: ContextualKeysConfig::default(),
             detector_priority_order: default_priority_order(),
             custom_rules: Vec::new(),
         }

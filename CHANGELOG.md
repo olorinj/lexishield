@@ -7,6 +7,10 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.
 
 ## [3.1.0] - 2026-12-14
 
+### Añadido (Detección contextual y rutas híbridas)
+- **Detector contextual clave-valor en logs, XML y YAML (`src/detectors/contextual_kv.rs`, `[contextual_keys]` en `config.toml`):** Detecta automáticamente valores asociados a claves conocidas (Identidad/Usuario como `user="DATOS"`, Credenciales/Secretos, Infraestructura/Host y Cliente/Org) en logs KVP/Logfmt/CEF/Syslog, atributos/etiquetas XML y pares YAML, excluyendo plantillas (`${VAR}`, `{{var}}`, `%VAR%`) y cuentas de sistema (`root`, `system`, `localhost`), con propagación global biyectiva.
+- **Ofuscación híbrida inteligente de rutas de disco y URLs (`src/detectors/mod.rs`, `src/engine/mod.rs`):** Cuando una ruta de disco o URL contiene partes ya mapeadas en la bóveda (originales o pseudónimos) o entidades internas (IP/correo), el motor preserva la estructura legible de la ruta sustituyendo solo las partes sensibles y evitando doble ofuscación o descarte de partes restantes.
+
 ### Seguridad (OWASP Top 10:2025)
 - **Prevención de Path Traversal en bóvedas (`A01:2025`, `src/vault.rs`):** Nueva validación `resolve_vault_path` que rechaza separadores de ruta (`/`, `\`), `..`, nombres ocultos, caracteres de control y rutas absolutas en todas las operaciones de bóveda, con tests de regresión.
 - **CSP estricto y aislamiento WebView (`A02:2025`, `src-tauri/tauri.conf.json`):** Activada política Content Security Policy explícita y deshabilitada la exposición global `withGlobalTauri: false`.
