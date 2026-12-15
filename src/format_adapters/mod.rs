@@ -85,6 +85,27 @@ impl FormatOrchestrator {
         strict_word_boundaries: bool,
         substring_keys: &std::collections::HashSet<String>,
     ) -> Result<(String, usize, FormatType), ObfuscationError> {
+        self.process_content_with_options(
+            content,
+            format,
+            replacement_map,
+            strict_word_boundaries,
+            substring_keys,
+            &std::collections::HashSet::new(),
+        )
+    }
+
+    /// Variante completa de `process_content` que compila `CompiledReplacer` una sola vez
+    /// soportando `substring_keys` y `case_insensitive_keys` en tiempo lineal O(N).
+    pub fn process_content_with_options(
+        &self,
+        content: &str,
+        format: FormatType,
+        replacement_map: &HashMap<String, String>,
+        strict_word_boundaries: bool,
+        substring_keys: &std::collections::HashSet<String>,
+        case_insensitive_keys: &std::collections::HashSet<String>,
+    ) -> Result<(String, usize, FormatType), ObfuscationError> {
         let actual_format = match format {
             FormatType::Auto => self.detect_format(content),
             other => other,
@@ -92,38 +113,20 @@ impl FormatOrchestrator {
 
         log::debug!("Procesando contenido con adaptador de formato: {actual_format:?}");
 
+        let replacer = crate::engine::replacer::CompiledReplacer::new_with_options(
+            replacement_map,
+            strict_word_boundaries,
+            substring_keys,
+            case_insensitive_keys,
+        );
+
         let (result_text, count) = match actual_format {
-            FormatType::Idoc => self.idoc.process_idoc_with_substring_keys(
-                content,
-                replacement_map,
-                strict_word_boundaries,
-                substring_keys,
-            )?,
-            FormatType::Json => self.json.process_json_with_substring_keys(
-                content,
-                replacement_map,
-                strict_word_boundaries,
-                substring_keys,
-            )?,
-            FormatType::Xml => self.xml.process_xml_with_substring_keys(
-                content,
-                replacement_map,
-                strict_word_boundaries,
-                substring_keys,
-            )?,
-            FormatType::Log => self.log.process_log_with_substring_keys(
-                content,
-                replacement_map,
-                strict_word_boundaries,
-                substring_keys,
-            )?,
+            FormatType::Idoc => self.idoc.process_idoc_with_replacer(content, &replacer)?,
+            FormatType::Json => self.json.process_json_with_replacer(content, &replacer)?,
+            FormatType::Xml => self.xml.process_xml_with_replacer(content, &replacer)?,
+            FormatType::Log => self.log.process_log_with_replacer(content, &replacer)?,
             FormatType::Plaintext | FormatType::Auto => {
-                self.text.process_text_with_substring_keys(
-                    content,
-                    replacement_map,
-                    strict_word_boundaries,
-                    substring_keys,
-                )?
+                self.text.process_text_with_replacer(content, &replacer)?
             }
         };
 

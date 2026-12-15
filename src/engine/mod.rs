@@ -109,6 +109,11 @@ impl ObfuscatorEngine {
         for m in self.detectors.contextual_kv.extract_mappings(content) {
             if self.manager.contains_original(&m.original)
                 || self.manager.has_pseudonym(&m.original)
+                || (MappingManager::is_case_insensitive_detector(&m.detector_type, &m.original)
+                    && self
+                        .manager
+                        .get_mapping_case_insensitive(&m.original)
+                        .is_some())
             {
                 continue;
             }
@@ -167,7 +172,27 @@ impl ObfuscatorEngine {
         );
 
         // Evitar doble ofuscación si un fragmento detectado ya es un pseudónimo activo de la bóveda
-        detected.retain(|m| !self.manager.has_pseudonym(&m.original));
+        // y unificar variantes de mayúsculas/minúsculas de identificadores elegibles bajo un único mapeo canónico.
+        let mut seen_ci_batch: std::collections::HashSet<String> = std::collections::HashSet::new();
+        detected.retain(|m| {
+            if self.manager.has_pseudonym(&m.original) {
+                return false;
+            }
+            if MappingManager::is_case_insensitive_detector(&m.detector_type, &m.original) {
+                if self.manager.get_mapping(&m.original).is_none()
+                    && self
+                        .manager
+                        .get_mapping_case_insensitive(&m.original)
+                        .is_some()
+                {
+                    return false;
+                }
+                if !seen_ci_batch.insert(m.original.to_ascii_lowercase()) {
+                    return false;
+                }
+            }
+            true
+        });
 
         // Garantizar que ningún seudónimo colisione con mapeos previamente registrados en el manager
         for m in &mut detected {
@@ -245,6 +270,7 @@ impl ObfuscatorEngine {
 
         let replacement_map = self.manager.get_replacement_map(reverse);
         let substring_keys = self.manager.get_substring_keys(reverse);
+        let case_insensitive_keys = self.manager.get_case_insensitive_keys(reverse);
         let strict_wb = self.config.strict_word_boundaries();
 
         let mut encoded_blocks_processed = 0usize;
@@ -264,37 +290,37 @@ impl ObfuscatorEngine {
                         inspected.expanded_text
                     };
                     source_for_validation = &effective_source;
-                    self.format_orchestrator
-                        .process_content_with_substring_keys(
-                            &effective_source,
-                            format,
-                            &replacement_map,
-                            strict_wb,
-                            &substring_keys,
-                        )?
+                    self.format_orchestrator.process_content_with_options(
+                        &effective_source,
+                        format,
+                        &replacement_map,
+                        strict_wb,
+                        &substring_keys,
+                        &case_insensitive_keys,
+                    )?
                 }
                 EncodedPayloadMode::Off | EncodedPayloadMode::Reencode => {
                     source_for_validation = text;
-                    self.format_orchestrator
-                        .process_content_with_substring_keys(
-                            text,
-                            format,
-                            &replacement_map,
-                            strict_wb,
-                            &substring_keys,
-                        )?
+                    self.format_orchestrator.process_content_with_options(
+                        text,
+                        format,
+                        &replacement_map,
+                        strict_wb,
+                        &substring_keys,
+                        &case_insensitive_keys,
+                    )?
                 }
             };
 
         if self.config.general.encoded_payload_mode == EncodedPayloadMode::Reencode
             && !replacement_map.is_empty()
         {
-            let precompiled_replacer =
-                crate::engine::replacer::CompiledReplacer::new_with_substring_keys(
-                    &replacement_map,
-                    strict_wb,
-                    &substring_keys,
-                );
+            let precompiled_replacer = crate::engine::replacer::CompiledReplacer::new_with_options(
+                &replacement_map,
+                strict_wb,
+                &substring_keys,
+                &case_insensitive_keys,
+            );
             let (reencoded_out, inner_repl, enc_blocks) =
                 process_reencoded_payloads(&result_text, reverse, |decoded_chunk| {
                     if crate::format_adapters::json_adapter::JsonAdapter::is_valid_json(
@@ -303,12 +329,13 @@ impl ObfuscatorEngine {
                         decoded_chunk,
                     ) {
                         self.format_orchestrator
-                            .process_content_with_substring_keys(
+                            .process_content_with_options(
                                 decoded_chunk,
                                 FormatType::Auto,
                                 &replacement_map,
                                 strict_wb,
                                 &substring_keys,
+                                &case_insensitive_keys,
                             )
                             .map_or_else(|_| (decoded_chunk.to_string(), 0), |(s, c, _)| (s, c))
                     } else {
@@ -454,16 +481,18 @@ impl ObfuscatorEngine {
             let original_len = bytes.len();
             let replacement_map = self.manager.get_replacement_map(reverse);
             let substring_keys = self.manager.get_substring_keys(reverse);
+            let case_insensitive_keys = self.manager.get_case_insensitive_keys(reverse);
+            let office_replacer = crate::engine::replacer::CompiledReplacer::new_with_options(
+                &replacement_map,
+                self.config.strict_word_boundaries(),
+                &substring_keys,
+                &case_insensitive_keys,
+            );
 
             let (output_bytes, count, _) = self
                 .format_orchestrator
                 .office
-                .process_office_with_substring_keys(
-                    &bytes,
-                    &replacement_map,
-                    self.config.strict_word_boundaries(),
-                    &substring_keys,
-                )?;
+                .process_office_with_replacer(&bytes, &office_replacer)?;
 
             fs::write(output_path, &output_bytes)?;
             let elapsed_ms = start_time.elapsed().as_secs_f64() * 1000.0;

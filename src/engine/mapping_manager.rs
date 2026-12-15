@@ -97,6 +97,58 @@ impl MappingManager {
         self.forward.get(original)
     }
 
+    /// Determina si un tipo de detector admite coincidencia *case-insensitive* durante la protección
+    /// (identificadores técnicos y de identidad de longitud >= 4; nunca claves/secretos sensibles a mayúsculas).
+    #[must_use]
+    pub fn is_case_insensitive_detector(
+        dtype: &crate::models::DetectorType,
+        original: &str,
+    ) -> bool {
+        use crate::models::DetectorType;
+        match dtype {
+            DetectorType::Hostname
+            | DetectorType::DomainFqdn
+            | DetectorType::Email
+            | DetectorType::GuidUuid
+            | DetectorType::WindowsSid => original.len() >= 4,
+            DetectorType::Custom(_) => original.chars().count() >= 4,
+            _ => false,
+        }
+    }
+
+    /// Obtiene el mapeo completo para un valor original buscando primero coincidencia exacta
+    /// y, si no existe, coincidencia *case-insensitive* para tipos elegibles.
+    #[must_use]
+    pub fn get_mapping_case_insensitive(&self, original: &str) -> Option<&Mapping> {
+        if let Some(exact) = self.forward.get(original) {
+            return Some(exact);
+        }
+        self.forward.values().find(|m| {
+            Self::is_case_insensitive_detector(&m.detector_type, &m.original)
+                && m.original.eq_ignore_ascii_case(original)
+        })
+    }
+
+    /// Devuelve las claves que deben coincidir de forma *case-insensitive*:
+    /// - En modo `Protect` (`reverse = false`): identificadores elegibles (Hostname, Domain, Email, GUID, SID, Custom >= 4).
+    /// - En modo `Restore` (`reverse = true`): todos los pseudónimos activos de longitud >= 4 para tolerar cambios de *case* del LLM.
+    pub fn get_case_insensitive_keys(&self, reverse: bool) -> std::collections::HashSet<String> {
+        let mut keys = std::collections::HashSet::new();
+        for m in self.forward.values() {
+            if m.omitted || m.original == "=" || m.pseudonym == "=" {
+                continue;
+            }
+            if reverse {
+                if m.pseudonym.len() >= 4 {
+                    keys.insert(m.pseudonym.clone());
+                }
+            } else if Self::is_case_insensitive_detector(&m.detector_type, &m.original) {
+                keys.insert(m.original.clone());
+            }
+        }
+        keys
+    }
+
     /// Obtiene el seudónimo asignado a un valor original si existe.
     #[must_use]
     pub fn get_pseudonym(&self, original: &str) -> Option<&str> {

@@ -30,6 +30,20 @@ static XML_ADD_KEY_SECRET_REGEX: LazyLock<Regex> = LazyLock::new(|| {
     .expect("Regex de <add key=secret value=...> válida")
 });
 
+// 3b. Tokens JWT de 3 segmentos (header.payload.signature)
+static JWT_REGEX: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\beyJ[A-Za-z0-9_\-]{8,}\.eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{16,}\b")
+        .expect("Regex de JWT válida")
+});
+
+// 3c. Cuerpo Base64 de claves privadas PEM (preserva cabeceras BEGIN/END PRIVATE KEY)
+static PEM_PRIVATE_KEY_BODY_REGEX: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----\r?\n([A-Za-z0-9+/=\r\n]{32,})\r?\n-----END [A-Z0-9 ]*PRIVATE KEY-----",
+    )
+    .expect("Regex de bloque PEM válida")
+});
+
 // 4. Rutas Windows con unidad (C:\...) excluyendo comillas tipográficas y texto libre tras espacios en el segmento final
 static WINDOWS_PATH_REGEX: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
@@ -98,12 +112,37 @@ impl SecretKeyDetector {
             }
         }
 
+        for m in JWT_REGEX.find_iter(text) {
+            matches.push((m.start(), m.end(), m.as_str()));
+        }
+
+        for cap in PEM_PRIVATE_KEY_BODY_REGEX.captures_iter(text) {
+            if let Some(m) = cap.get(1) {
+                matches.push((m.start(), m.end(), m.as_str()));
+            }
+        }
+
         dedup_non_overlapping(matches)
     }
 
     /// Genera una clave sintética preservando el prefijo estructural, longitud exacta y alfabeto (hex vs base64url).
     pub fn generate_pseudonym(&self, original: &str) -> String {
         let mut rng = rand::thread_rng();
+
+        // JWT: preservar estructura de 3 segmentos (header.payload.signature) sin filtrar claims
+        if original.starts_with("eyJ") && original.matches('.').count() == 2 {
+            let h1: u32 = rng.r#gen();
+            let h2: u32 = rng.r#gen();
+            let sig: u64 = rng.r#gen();
+            return format!("eyJ_ANON_{h1:08x}.eyJ_ANON_{h2:08x}.{sig:016x}");
+        }
+
+        // Bloque PEM multilínea: marcador determinista que preserva cabeceras BEGIN/END
+        if original.contains('\n') || original.contains('\r') {
+            let id: u64 = rng.r#gen();
+            return format!("PEM_KEY_REDACTED_{id:016X}");
+        }
+
         let preserved_prefix = [
             "ABQIAAAA", "AIzaSy", "AIza", "6Lc", "AKIA", "ghp_", "glpat-",
         ]

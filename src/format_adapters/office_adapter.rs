@@ -455,6 +455,21 @@ impl OfficeAdapter {
             strict_word_boundaries,
             substring_keys,
         );
+        self.process_office_with_replacer(input_bytes, &replacer)
+    }
+
+    /// Procesa un contenedor Office OpenXML reutilizando un `CompiledReplacer` precompilado.
+    pub fn process_office_with_replacer(
+        &self,
+        input_bytes: &[u8],
+        replacer: &crate::engine::replacer::CompiledReplacer,
+    ) -> Result<(Vec<u8>, usize, OfficeType), ObfuscationError> {
+        let office_type = Self::detect_office_type(input_bytes);
+        if office_type == OfficeType::Unknown {
+            return Err(ObfuscationError::XmlError(
+                "El archivo proporcionado no es un documento Office OpenXML válido (.docx, .xlsx, .pptx)".into(),
+            ));
+        }
 
         let input_cursor = Cursor::new(input_bytes);
         let mut archive = ZipArchive::new(input_cursor)
@@ -497,7 +512,7 @@ impl OfficeAdapter {
 
                     let (replaced_xml, count) = self
                         .xml_adapter
-                        .process_xml_with_replacer(&normalized_xml, &replacer)?;
+                        .process_xml_with_replacer(&normalized_xml, replacer)?;
                     total_replacements += count;
 
                     writer.write_all(replaced_xml.as_bytes()).map_err(|e| {

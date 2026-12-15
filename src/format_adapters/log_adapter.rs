@@ -69,6 +69,18 @@ impl LogAdapter {
             strict_word_boundaries,
             substring_keys,
         );
+        self.process_log_with_replacer(text, &replacer)
+    }
+
+    /// Procesa logs reutilizando un `CompiledReplacer` precompilado.
+    pub fn process_log_with_replacer(
+        &self,
+        text: &str,
+        replacer: &CompiledReplacer,
+    ) -> Result<(String, usize), ObfuscationError> {
+        if text.is_empty() || replacer.is_empty() {
+            return Ok((text.to_string(), 0));
+        }
         let mut total_replacements = 0;
         let mut output_lines = Vec::new();
 

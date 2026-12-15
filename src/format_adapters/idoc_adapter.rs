@@ -42,6 +42,15 @@ impl IdocAdapter {
             strict_word_boundaries,
             substring_keys,
         );
+        self.process_idoc_with_replacer(content, &replacer)
+    }
+
+    /// Procesa una trama SAP IDoc reutilizando un `CompiledReplacer` precompilado.
+    pub fn process_idoc_with_replacer(
+        &self,
+        content: &str,
+        replacer: &CompiledReplacer,
+    ) -> Result<(String, usize), ObfuscationError> {
         if replacer.is_empty() {
             return Ok((content.to_string(), 0));
         }

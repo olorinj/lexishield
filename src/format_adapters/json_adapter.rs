@@ -426,7 +426,15 @@ impl JsonAdapter {
             strict_word_boundaries,
             substring_keys,
         );
+        self.process_json_with_replacer(text, &replacer)
+    }
 
+    /// Procesa JSON/NDJSON reutilizando un `CompiledReplacer` precompilado.
+    pub fn process_json_with_replacer(
+        &self,
+        text: &str,
+        replacer: &CompiledReplacer,
+    ) -> Result<(String, usize), ObfuscationError> {
         let mut stream = Self::parse_json_stream(text);
         if stream.len() > 1 {
             let mut total_replacements = 0;
@@ -437,7 +445,7 @@ impl JsonAdapter {
                     self.traverse_and_replace(
                         &mut item,
                         &mut path_stack,
-                        &replacer,
+                        replacer,
                         &mut total_replacements,
                     );
                 }
@@ -458,7 +466,7 @@ impl JsonAdapter {
             self.traverse_and_replace(
                 &mut parsed,
                 &mut path_stack,
-                &replacer,
+                replacer,
                 &mut total_replacements,
             );
         }

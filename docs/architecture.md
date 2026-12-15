@@ -152,7 +152,7 @@ Cumpliendo con la regla 5 de arquitectura (*Universal Logging & Observability*),
 Para asegurar la estabilidad absoluta ante cualquier entrada (basura, archivos binarios corrompidos disfrazados de texto, payloads de inyección regex), el motor central y todos sus parsers han sido instrumentados para pruebas de penetración (Fuzz Testing) utilizando `cargo fuzz` y LLVM libFuzzer. Esto garantiza matemáticamente que el motor de protección de LexiShield no crasheará (panic) y operará dentro de límites controlados de memoria, proporcionando un nivel de software resiliente apto para análisis de logs forenses.
 
 ### Suite de pruebas y cobertura de código (cargo-tarpaulin)
-La base de código incluye una suite integral de **83 pruebas unitarias** más pruebas de integración de extremo a extremo y pruebas adversarias de seguridad en `tests/security_tests.rs` que cubren:
+La base de código incluye una suite integral de **86 pruebas unitarias** más pruebas de integración de extremo a extremo y pruebas adversarias de seguridad en `tests/security_tests.rs` que cubren:
 * Validación de algoritmos de suma de comprobación (Luhn para tarjetas de crédito, módulo 23 para DNI/NIE español).
 * Preservación de sintaxis y claves en JSON, etiquetas XML y contenedores Office OpenXML.
 * Inyectividad estricta y detección de colisiones de mapeos.

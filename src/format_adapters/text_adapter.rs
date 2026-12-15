@@ -1,6 +1,8 @@
 //! Adaptador de texto plano estándar con salvaguardas de tokenización.
 
-use crate::engine::replacer::apply_single_pass_replacements_with_substring_keys;
+use crate::engine::replacer::{
+    CompiledReplacer, apply_single_pass_replacements_with_substring_keys,
+};
 use crate::models::ObfuscationError;
 use std::collections::{HashMap, HashSet};
 
@@ -40,5 +42,13 @@ impl TextAdapter {
             substring_keys,
         );
         Ok((output, count))
+    }
+
+    pub fn process_text_with_replacer(
+        &self,
+        text: &str,
+        replacer: &CompiledReplacer,
+    ) -> Result<(String, usize), ObfuscationError> {
+        Ok(replacer.replace(text))
     }
 }

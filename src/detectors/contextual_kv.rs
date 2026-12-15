@@ -34,6 +34,58 @@ static YAML_KV_REGEX: LazyLock<Regex> = LazyLock::new(|| {
     .expect("Regex YAML KV válida")
 });
 
+// 4. Connection Strings ADO.NET / ODBC / SQL Server con claves compuestas (User Id=, Data Source=, Initial Catalog=, AccountKey=, etc.)
+static CONN_STR_MULTIWORD_REGEX: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r#"(?i)(?:^|[;"'\s])(User\s+Id|Data\s+Source|Initial\s+Catalog|AccountKey|SharedAccessKey|SharedAccessSignature)\s*=\s*([^;"'\r\n]{2,128})"#,
+    )
+    .expect("Regex connection string válida")
+});
+
+// 5. URIs con credenciales embebidas: postgres://user:pass@host:5432/db, jdbc:..., https://user:pass@host
+static URI_CREDS_REGEX: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r#"(?i)\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|redis|rediss|amqp|amqps|mssql|sqlserver|ftp|ftps|sftp|http|https|ldap|ldaps|jdbc:[a-z0-9:]+)://([^:@/\s"'<>]{2,64}):([^@/\s"'<>]{2,128})@([A-Za-z0-9._\-]{2,128})"#,
+    )
+    .expect("Regex URI credenciales válida")
+});
+
+// 6. Parámetros de consulta en URLs (?token=abc&user=jgarcia)
+static URL_QUERY_PARAM_REGEX: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"(?i)[?&]([A-Za-z_][A-Za-z0-9_.\-]{1,40})=([^&#\s"'<>]{2,128})"#)
+        .expect("Regex URL query param válida")
+});
+
+// 7. Cabeceras HTTP de autenticación y cookies de sesión
+static HTTP_AUTH_HEADER_REGEX: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?im)^[ \t]*(?:Authorization|Proxy-Authorization)[ \t]*:[ \t]*(?:Bearer|Basic|Token|ApiKey)[ \t]+([A-Za-z0-9+/=._\-]{8,512})",
+    )
+    .expect("Regex HTTP Authorization válida")
+});
+
+static HTTP_API_KEY_HEADER_REGEX: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r#"(?im)^[ \t]*(?:X-API-Key|X-Auth-Token|X-Access-Token)[ \t]*:[ \t]*([^\s\r\n"']{6,256})"#,
+    )
+    .expect("Regex HTTP API key header válida")
+});
+
+static COOKIE_SESSION_REGEX: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r#"(?i)\b(?:JSESSIONID|PHPSESSID|ASP\.NET_SessionId|sessionid|session_id|auth_token|csrf_token)\s*=\s*([^;\s,"'\r\n]{8,256})"#,
+    )
+    .expect("Regex cookie sesión válida")
+});
+
+// 8. Flags CLI frecuentes (--password=..., --token ..., --user=..., --api-key=...)
+static CLI_FLAG_REGEX: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r#"(?i)(?:^|\s)--(password|passwd|pwd|token|api-key|apikey|secret|user|username|db-pass|db-host|host)(?:=|\s+)(?:"([^"\r\n]{2,128})"|'([^'\r\n]{2,128})'|([^\s"';|&<>]{2,128}))"#,
+    )
+    .expect("Regex CLI flag válida")
+});
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum KvCategory {
     Identity,
@@ -240,6 +292,73 @@ impl ContextualKvDetector {
             try_push(key, val);
         }
 
+        // 4. Connection strings ADO.NET / ODBC / SQL Server (User Id=, Data Source=, Initial Catalog=, AccountKey=)
+        for cap in CONN_STR_MULTIWORD_REGEX.captures_iter(text) {
+            let raw_key = cap.get(1).map_or("", |m| m.as_str()).to_ascii_lowercase();
+            let raw_val = cap.get(2).map_or("", |m| m.as_str()).trim();
+            let compact_key: String = raw_key.split_whitespace().collect::<Vec<_>>().join(" ");
+            match compact_key.as_str() {
+                "user id" => try_push("username", raw_val),
+                "initial catalog" => try_push("database", raw_val),
+                "data source" => {
+                    // En "SRV-SQL01\SQLEXPRESS" o "SRV-SQL01,1433" extraer el nombre de servidor limpio
+                    let host_part = raw_val.split(['\\', ',']).next().unwrap_or(raw_val).trim();
+                    try_push("server", host_part);
+                }
+                "accountkey" | "sharedaccesskey" | "sharedaccesssignature" => {
+                    try_push("secret", raw_val);
+                }
+                _ => {}
+            }
+        }
+
+        // 5. URIs con credenciales embebidas (postgres://user:pass@host:5432/db)
+        for cap in URI_CREDS_REGEX.captures_iter(text) {
+            let user = cap.get(1).map_or("", |m| m.as_str());
+            let pass = cap.get(2).map_or("", |m| m.as_str());
+            let host = cap.get(3).map_or("", |m| m.as_str());
+            try_push("username", user);
+            try_push("password", pass);
+            try_push("host", host);
+        }
+
+        // 6. Parámetros de consulta en URLs (?token=...&user=...)
+        for cap in URL_QUERY_PARAM_REGEX.captures_iter(text) {
+            let key = cap.get(1).map_or("", |m| m.as_str());
+            let val = cap.get(2).map_or("", |m| m.as_str());
+            try_push(key, val);
+        }
+
+        // 7. Cabeceras HTTP de autenticación y cookies de sesión
+        for cap in HTTP_AUTH_HEADER_REGEX.captures_iter(text) {
+            let val = cap.get(1).map_or("", |m| m.as_str()).trim();
+            // Dejar que SecretKeyDetector procese JWTs preservando formato 3-segmentos
+            if val.starts_with("eyJ") && val.matches('.').count() == 2 {
+                continue;
+            }
+            try_push("secret", val);
+        }
+        for cap in HTTP_API_KEY_HEADER_REGEX.captures_iter(text) {
+            let val = cap.get(1).map_or("", |m| m.as_str()).trim();
+            try_push("apikey", val);
+        }
+        for cap in COOKIE_SESSION_REGEX.captures_iter(text) {
+            let val = cap.get(1).map_or("", |m| m.as_str()).trim();
+            try_push("token", val);
+        }
+
+        // 8. Flags CLI (--password=..., --token ..., --user=...)
+        for cap in CLI_FLAG_REGEX.captures_iter(text) {
+            let raw_flag = cap.get(1).map_or("", |m| m.as_str());
+            let norm_key = raw_flag.replace('-', "_");
+            let val = cap
+                .get(2)
+                .or_else(|| cap.get(3))
+                .or_else(|| cap.get(4))
+                .map_or("", |m| m.as_str());
+            try_push(&norm_key, val);
+        }
+
         results
     }
 }
@@ -367,5 +486,111 @@ enabled: true
         assert!(!protected.contains("192.168.10.5"));
         assert!(protected.contains(r"C:\Users\user_a1b2\"));
         assert!(protected.ends_with(r"\app.log"));
+    }
+
+    #[test]
+    fn test_connection_strings_uri_headers_query_and_cli_roundtrip() {
+        let mut engine = ObfuscatorEngine::new(LexiConfig::default());
+        let input = concat!(
+            "Data Source=SRV-SQL01\\SQLEXPRESS;Initial Catalog=ERP_PROD;User Id=sa_app;Password=MiClaveSuper123!;\n",
+            "postgres://pgadmin:PgSecret99@db.miempresa.local:5432/ventas\n",
+            "GET /api/v1/export?token=tok_live_987654&user=mgarcia\n",
+            "Authorization: Basic dXNlcjpzZWNyZXQ5OQ==\n",
+            "X-API-Key: key_custom_alpha_998877\n",
+            "deploy --user=ops_bot --password=\"CliPass!42\" --host srv-web02"
+        );
+
+        engine.scan_and_register_mappings(input).unwrap();
+        let (protected, _) = engine.obfuscate_text(input, FormatType::Plaintext).unwrap();
+
+        for secret in [
+            "SRV-SQL01",
+            "ERP_PROD",
+            "sa_app",
+            "MiClaveSuper123!",
+            "pgadmin",
+            "PgSecret99",
+            "db.miempresa.local",
+            "tok_live_987654",
+            "mgarcia",
+            "dXNlcjpzZWNyZXQ5OQ==",
+            "key_custom_alpha_998877",
+            "ops_bot",
+            "CliPass!42",
+            "srv-web02",
+        ] {
+            assert!(
+                !protected.contains(secret),
+                "El secreto/identificador '{secret}' no se protegió en:\n{protected}"
+            );
+        }
+        // Sintaxis estructural preservada para la IA
+        assert!(protected.contains("Data Source="));
+        assert!(protected.contains(";Initial Catalog="));
+        assert!(protected.contains("postgres://"));
+        assert!(protected.contains("Authorization: Basic "));
+        assert!(protected.contains("X-API-Key: "));
+
+        let (restored, _) = engine
+            .deobfuscate_text(&protected, FormatType::Plaintext)
+            .unwrap();
+        assert_eq!(restored, input);
+    }
+
+    #[test]
+    fn test_jwt_and_pem_private_key_roundtrip() {
+        let mut engine = ObfuscatorEngine::new(LexiConfig::default());
+        let jwt = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6Ikp1YW4gUGVyZXoifQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
+        let input = format!(
+            "Authorization: Bearer {jwt}\n-----BEGIN RSA PRIVATE KEY-----\nMIIEpAIBAAKCAQEA7VJTUt9Us8cKjMzEfYyjiWA4R4/M2bS1+fWIcPm15A==\nQ29udGVuaWRvU2VjcmV0b0RlQ2xhdmVQcml2YWRhMTIzNDU2Nzg5MA==\n-----END RSA PRIVATE KEY-----"
+        );
+
+        engine.scan_and_register_mappings(&input).unwrap();
+        let (protected, _) = engine
+            .obfuscate_text(&input, FormatType::Plaintext)
+            .unwrap();
+
+        assert!(!protected.contains(jwt));
+        assert!(!protected.contains("MIIEpAIBAAKCAQEA"));
+        assert!(protected.contains("Authorization: Bearer eyJ_ANON_"));
+        assert!(protected.contains("-----BEGIN RSA PRIVATE KEY-----"));
+        assert!(protected.contains("PEM_KEY_REDACTED_"));
+        assert!(protected.contains("-----END RSA PRIVATE KEY-----"));
+
+        let (restored, _) = engine
+            .deobfuscate_text(&protected, FormatType::Plaintext)
+            .unwrap();
+        assert_eq!(restored, input);
+    }
+
+    #[test]
+    fn test_case_insensitive_coherence_protect_and_llm_restore() {
+        let mut engine = ObfuscatorEngine::new(LexiConfig::default());
+        let input = r#"user="DATOS" en SRV-AD-01; luego datos accedió a srv-ad-01 y Srv-Ad-01"#;
+
+        engine.scan_and_register_mappings(input).unwrap();
+        let (protected, _) = engine.obfuscate_text(input, FormatType::Plaintext).unwrap();
+
+        let datos_pseudo = engine
+            .manager
+            .get_mapping("DATOS")
+            .expect("DATOS debe existir")
+            .pseudonym
+            .clone();
+
+        // Todas las variantes de case deben quedar protegidas con el mismo pseudónimo
+        assert!(!protected.to_ascii_lowercase().contains("datos"));
+        assert!(!protected.to_ascii_lowercase().contains("srv-ad-01"));
+        assert_eq!(protected.matches(&datos_pseudo).count(), 2);
+
+        // Simular que el LLM devolvió el pseudónimo en MAYÚSCULAS
+        let llm_reply = format!(
+            "El usuario {} reinició el nodo.",
+            datos_pseudo.to_ascii_uppercase()
+        );
+        let (restored, _) = engine
+            .deobfuscate_text(&llm_reply, FormatType::Plaintext)
+            .unwrap();
+        assert_eq!(restored, "El usuario DATOS reinició el nodo.");
     }
 }
